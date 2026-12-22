@@ -1,5 +1,5 @@
 // 版の名前は bundle.cjs が中身から付ける。手で直さない。
-const cacheName = 'hatake-fda85102c2b4';
+const cacheName = 'hatake-f9a52023b78e';
 const files = ['./','./index.html','./early.js','./app.js','./timer.js','./map.js','./style.css','./manifest.webmanifest',
   './assets/mark.svg','./assets/farm.webp','./assets/negi.svg','./assets/kiwi.svg','./assets/carrot.svg','./assets/onion.svg','./assets/rice.svg','./assets/sprout.svg',
   './assets/icon-180.png','./assets/icon-192.png','./assets/icon-512.png'];

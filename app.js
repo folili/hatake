@@ -748,7 +748,7 @@ function confirmSheet(title,body,action,fn,danger=true) {
     <button id="confirm" class="primary ${danger?'danger':''}">${action}</button></div>`);
   $('#confirm').onclick=fn;
 }
-function switchMode() {
+function switchMode(toMap=false) {
   const next=isDemo()?'own':'demo';
   const title=isDemo()?'自分の畑に切り替える':'お試しに切り替える';
   confirmSheet(title,isDemo()?'お試しの予定や記録は、自分の畑には入りません。設定からいつでもお試しに戻れます。':
@@ -756,6 +756,7 @@ function switchMode() {
       try {localStorage.setItem(storageKey+'mode',next)}
       catch {notice('このブラウザでは保存できません。');return}
       dialog.close();loadData();navigate('home');keepStorage();
+      if(toMap&&!placesBroken&&!places.length)return managePlaces();
       notice(isDemo()?'お試しに切り替えました':'自分の畑に切り替えました');
     },false);
 }
@@ -838,6 +839,7 @@ document.addEventListener('click',e=>{
     case 'csv': csv(filteredLogs());break;
     case 'allcsv': csv(logs());break;
     case 'places': managePlaces();break;
+    case 'own-map': switchMode(true);break;
     case 'install': installGuide();break;
     case 'backup': saveBackup();break;
     case 'backup-later': setBackup({later:addDays(today(),7)});render();break;

@@ -210,8 +210,9 @@ function mapPanel() {
   const busy=places.filter(p=>p.kind==='field'&&placeTasks(p).some(r=>!r.done)).length;
   const missing=[...new Set(tasks.filter(r=>!r.done&&r.field&&!places.some(p=>inPlace(r,p))).map(r=>r.field))];
   return `<section class="panel map-panel"><div class="panel-top"><h2>${icon('pin',23)}今日の畑<small>${busy?`${busy}か所`:tasks.length?'':'予定なし'}</small></h2>
-      <button class="link" data-action="places">${icon('pen',17)}地図を直す</button></div>
+      ${isDemo()?`<button class="link" data-action="own-map">${icon('pin',17)}自分の地図</button>`:`<button class="link" data-action="places">${icon('pen',17)}地図を直す</button>`}</div>
     ${fieldMap()}
+    ${isDemo()?'<p class="map-note">これは見本の地図です。ここを直しても、自分の畑の地図にはなりません。</p>':''}
     ${missing.length?`<p class="map-note">地図に無い畑の作業もあります：${missing.map(esc).join('、')}</p>`:''}
     ${placesCredit?`<p class="map-credit">${esc(placesCredit)}</p>`:''}</section>`;
 }
@@ -356,6 +357,8 @@ function readKml(text) {
 function managePlaces() {
   if(placesBroken)return notice('地図を読み込めないため、直せません。');
   sheet(`畑の地図${isDemo()?'<small>お試し</small>':''}`,`<div class="sheet-body">
+    ${isDemo()?`<p class="place-help">これは見本の地図です。ここを直しても、自分の畑の地図にはなりません。</p>
+    <button type="button" class="primary" data-action="own-map">${icon('pin',20)}自分の地図を作る</button>`:''}
     ${places.length?`<p class="place-help">押すと、名前と、いつも作る物を決められます。</p>
     <div class="place-list">${places.map((p,i)=>`<div><button type="button" class="place-name" data-fix="${i}">${placeFixed(p)?pic(placeFixed(p)):''}<b>${esc(p.name)}</b>
       <small>${p.kind==='home'?'家・作業場':placeFixed(p)?cropLabel(placeFixed(p)):p.shape?'形あり':'場所だけ'}</small>${icon('pen',17)}</button>
