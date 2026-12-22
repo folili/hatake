@@ -852,6 +852,9 @@ a.setting { display:flex; align-items:center; color:inherit; text-decoration:non
 .field-view .grow-steps button { position:relative; display:flex; flex-direction:column; align-items:center; padding:12px 1px 5px; border:1px solid transparent; border-radius:9px; background:none; font-size:13px; line-height:1.25; text-align:center; text-wrap:balance; }
 .field-view .grow-steps button[aria-pressed=true] { border-color:var(--leaf); background:white; box-shadow:inset 0 0 0 1px var(--leaf); }
 .grow-steps em { position:absolute; top:-7px; left:50%; translate:-50% 0; padding:0 6px; border-radius:9px; color:white; background:var(--leaf); font-size:11px; font-style:normal; font-weight:700; line-height:17px; white-space:nowrap; }
+.grown { display:grid; grid-template-columns:112px minmax(0,1fr); align-items:center; gap:4px 12px; padding:5px 12px 5px 6px; border:1px solid #dfe7dd; border-radius:14px; background:#fbfcf6; }
+.grown p { margin:0; font-size:15px; line-height:1.5; color:#35543f; }
+.grown b { display:block; font-size:18px; line-height:1.4; color:#24452f; }
 .field-view small { color:#55665b; font-size:13px; line-height:1.5; }
 .quick .later { padding-top:15px; border-top:1px solid #dfe7dd; }
 .quick .later legend { float:left; width:100%; color:#55665b; }

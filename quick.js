@@ -31,10 +31,10 @@ function workStage(crop,work) {
   return at<0?'own':endWorks.includes(work)?'end':careWorks.includes(work)?'care':at<begin?'prep':at===begin?'start':at<reap?'grow':'reap';
 }
 // 記録から、その畑がいまどの段階かを読む。手がかりが無ければ null。
-function fieldState(crop,field,date) {
+function fieldState(crop,field,date,rows=logs()) {
   const {grow}=crops[crop];
   if(!grow||!field||fieldPlace(field)?.use==='nursery')return null;
-  const here=logs().filter(r=>r.crop===crop&&!r.packing&&plain(r.field)===plain(field)&&r.date<=date&&daysFrom(r.date,date)<=grow.last);
+  const here=rows.filter(r=>r.crop===crop&&!r.packing&&plain(r.field)===plain(field)&&r.date<=date&&daysFrom(r.date,date)<=grow.last);
   const last=k=>here.find(r=>workStage(crop,r.work)===k)?.date||'';
   const planted=last('start'), picked=here.find(r=>totalKind(r.work)==='収穫')?.date||'', prep=last('prep'), end=last('end');
   const reaping=picked&&picked>=planted;
@@ -127,39 +127,54 @@ function seasonWorks(crop,date,field,done=true) {
   return {now:now.length?now:later.splice(0,3),later,tags,state};
 }
 // ---- 畑のいまごろの姿（3Dの絵）。1枚に5段階を横に並べてある。「段階:植えてからの日数」（キウイだけは月）。
+// 3つ目は、記録すると絵が進む作業。「土寄せ:1/2/3」＝1回目で段階1、2回目で2、3回目からは3の絵にする。
 // 日数の出典と決め方は research/作業の一覧.md、絵の作り方は 3d/参考にした資料.md。
 const growViews=Object.fromEntries(Object.entries({
-  negi:['assets/grow/negi.webp','植え付け:0 土入れ:40 溝をうめる:65 土寄せ:90 収穫:135'],
-  kiwi:['assets/grow/kiwi.webp','枝を切る:12 芽が伸びる:4 花が咲く:5 実を減らす:6 収穫:10'],
-  carrot:['assets/grow/carrot.webp','芽が出る:0 間引き1回目:30 間引き2回目:48 根が太る:65 収穫:90'],
+  negi:['assets/grow/negi.webp','植え付け:0 土入れ:40 溝をうめる:65 土寄せ:90 収穫:135','土寄せ:1/2/3 止め土:3'],
+  kiwi:['assets/grow/kiwi.webp','枝を切る:12 芽が伸びる:4 花が咲く:5 実を減らす:6 収穫:10','剪定:0 芽かき:1 受粉:2 摘果:3 収穫:4'],
+  carrot:['assets/grow/carrot.webp','芽が出る:0 間引き1回目:30 間引き2回目:48 根が太る:65 収穫:90','間引き:1/2'],
   onion:['assets/grow/onion.webp','植え付け:0 冬を越す:25 葉が伸びる:100 玉が太る:145 収穫:170'],
-  rice:['assets/grow/rice.webp','田植え:0 茎が増える:25 穂が出る:86 色づく:105 稲刈り:125'],
+  rice:['assets/grow/rice.webp','田植え:0 茎が増える:25 穂が出る:86 色づく:105 稲刈り:125','落水:3'],
   hakusai:['assets/grow/hakusai.webp','植え付け:0 葉が増える:10 外葉が広がる:22 玉ができる:35 収穫:60'],
-  daikon:['assets/grow/daikon.webp','芽が出る:0 葉が増える:14 1本にする:28 根が太る:42 収穫:60'],
-  potato:['assets/grow/potato.webp','植え付け:0 芽が伸びる:23 土寄せ:33 花が咲く:45 収穫:100'],
+  daikon:['assets/grow/daikon.webp','芽が出る:0 葉が増える:14 1本にする:28 根が太る:42 収穫:60','間引き:1/2'],
+  potato:['assets/grow/potato.webp','植え付け:0 芽が伸びる:23 土寄せ:33 花が咲く:45 収穫:100','芽かき:1 土寄せ:2'],
   cabbage:['assets/grow/cabbage.webp','植え付け:0 葉が増える:10 外葉が広がる:22 玉ができる:35 収穫:70'],
   lettuce:['assets/grow/lettuce.webp','植え付け:0 葉が増える:8 外葉が広がる:18 玉ができる:28 収穫:45'],
-  spinach:['assets/grow/spinach.webp','芽が出る:0 本葉が開く:13 葉が増える:20 葉が茂る:30 収穫:40'],
+  spinach:['assets/grow/spinach.webp','芽が出る:0 本葉が開く:13 葉が増える:20 葉が茂る:30 収穫:40','間引き:0/1'],
   broccoli:['assets/grow/broccoli.webp','植え付け:0 葉が増える:12 大きく茂る:32 つぼみが見える:55 収穫:75'],
   tomato:['assets/grow/tomato.webp','植え付け:0 花が咲く:14 実がつく:26 実が太る:38 収穫:50'],
   nasu:['assets/grow/nasu.webp','植え付け:0 花が咲く:12 枝が伸びる:20 実がつく:28 収穫:35'],
   cucumber:['assets/grow/cucumber.webp','植え付け:0 つるが伸びる:10 花が咲く:22 実がつく:34 収穫:45'],
   piman:['assets/grow/piman.webp','植え付け:0 枝が分かれる:9 花が咲く:16 実がつく:23 収穫:30'],
   satoimo:['assets/grow/satoimo.webp','植え付け:0 葉が出る:35 葉が増える:70 葉が茂る:110 収穫:180']
-}).map(([k,[src,text]])=>[k,{src,steps:text.split(' ').map(s=>s.split(':')).map(([name,from])=>({name,from:+from}))}]));
+}).map(([k,[src,text,marks='']])=>[k,{src,steps:text.split(' ').map(s=>s.split(':')).map(([name,from])=>({name,from:+from})),
+  marks:Object.fromEntries(marks.split(' ').filter(Boolean).map(s=>s.split(':')).map(([w,to])=>[w,to.split('/').map(Number)]))}]));
+// 記録した作業から見た段階。広い畑を何日かに分けた分（間が4日まで）は1回と数える。
+function growMark(marks,rows) {
+  let step=0;
+  for(const [work,to] of Object.entries(marks)){
+    const days=rows.filter(r=>r.work===work).map(r=>r.date).sort(), times=days.filter((d,i)=>!i||daysFrom(days[i-1],d)>4).length;
+    if(times)step=Math.max(step,to[Math.min(times,to.length)-1]);
+  }
+  return step;
+}
 // いまの段階（0〜4）。手がかりが無いとき・植える前は -1。
-function growStep(crop,state,date,field='') {
-  const steps=growViews[crop]?.steps, {grow}=crops[crop];
+function growStep(crop,state,date,field='',rows=logs()) {
+  const {steps,marks}=growViews[crop]||{}, {grow}=crops[crop];
   if(!steps)return -1;
   if(!grow.ask){
     // 木は植え替えないので、月で決める。毎年キウイの畑なら、記録が無くても出す。
-    const month=+date.slice(5,7);
-    return !state&&placeFixed(fieldPlace(field))!==crop?-1:Math.max(0,steps.filter((s,i)=>i&&month>=s.from&&month<12).length);
+    if(!state&&placeFixed(fieldPlace(field))!==crop)return -1;
+    const month=+date.slice(5,7), n=steps.filter((s,i)=>i&&month>=s.from&&month<12).length;
+    // その月より早く次の作業をしたら（6月になる前の摘果・12月になる前の剪定など）、絵も次へ進める。
+    const last=rows.find(r=>r.crop===crop&&plain(r.field)===plain(field)&&r.date<=date&&daysFrom(r.date,date)<=45&&Object.hasOwn(marks,r.work));
+    return last&&marks[last.work][0]===(n+1)%5?(n+1)%5:n;
   }
   if(!state||state.stage==='prep')return -1;
   if(state.stage==='reap')return 4;
   if(state.days===null)return -1;
-  const n=steps.filter(s=>state.days>=s.from).length-1, [key,base,gap]=grow.after, last=key&&state.cycle.find(r=>r.work===base);
+  // 段階は日数で進み、見た目の変わる作業を記録したら先へ進む。株の大きさが合わなくなるので、日数より進めるのは1つまで。
+  const passed=steps.filter(s=>state.days>=s.from).length-1, n=Math.max(passed,Math.min(passed+1,growMark(marks,state.cycle))), [key,base,gap]=grow.after, last=key&&state.cycle.find(r=>r.work===base);
   // ネギのように、先にする作業からの日数で収穫が決まる物は、その記録に合わせる。
   return !key?n:last?daysFrom(last.date,date)>=gap-3?4:3:Math.min(3,n);
 }
@@ -167,12 +182,12 @@ const growName=s=>s.name+(/[るくすつ]$/.test(s.name)?'ころ':'のころ');
 function growCard(q,state) {
   const line=stateLine(q,state), now=growStep(q.crop,state,q.date,q.field);
   if(now<0)return line;
-  const {src,steps}=growViews[q.crop], show=q.big?q.look??now:now, shot=i=>`<span class="grow-shot" style="--n:${i}"></span>`;
+  const {src,steps,marks}=growViews[q.crop], works=Object.keys(marks).join('・'), show=q.big?q.look??now:now, shot=i=>`<span class="grow-shot" style="--n:${i}"></span>`;
   return `<div class="field-view${q.big?' big':''}" style="--grow:url(${src})">
     <button type="button" class="grow-open" data-grow aria-expanded="${!!q.big}" aria-label="${cropLabel(q.crop)}の「${growName(steps[show])}」の絵を${q.big?'小さく':'大きく'}する">${shot(show)}${icon(q.big?'close':'search',18)}</button>
     <div class="grow-text"><b>${growName(steps[show])}</b>${q.big&&show!==now?'':line}</div>
     ${q.big?`<div class="grow-steps" role="group" aria-label="育つ順">${steps.map((s,i)=>`<button type="button" data-grow-step="${i}" aria-pressed="${i===show}">${shot(i)}<span>${s.name}</span>${i===now?'<em>いま</em>':''}</button>`).join('')}</div>
-    <small>一般的な育ち方の絵です。${crops[q.crop].grow.ask?`${crops[q.crop].grow.start}からの日数`:'月'}で選んでいます。</small>`:''}</div>`;
+    <small>一般的な育ち方の絵です。${crops[q.crop].grow.ask?`${crops[q.crop].grow.start}からの日数`:'月'}${works?`と、${works}の記録`:''}で選んでいます。</small>`:''}</div>`;
 }
 // 並びの理由になる、畑の状態の1行。植えた日が分からないときは、その場で入れられる。
 function stateLine(q,state) {
@@ -309,6 +324,14 @@ function quickSave(q,work) {
   recordSheet(next,{fresh:true,before,from:q});
 }
 
+// この記録で、畑の絵が変わったときに見せる札。変わらなければ出さない。
+function grownNote(row) {
+  const rows=logs(), t=today(), at=list=>growStep(row.crop,fieldState(row.crop,row.field,t,list),t,row.field,list);
+  const now=row.field?at(rows):-1, before=now<0?-1:at(rows.filter(r=>r.id!==row.id));
+  if(now<0||now===before)return '';
+  const {src,steps}=growViews[row.crop];
+  return `<div class="grown" style="--grow:url(${src})"><span class="grow-shot" style="--n:${now}"></span><p>${before<0?'いまの畑の絵です':'畑の絵が進みました'}<b>${growName(steps[now])}</b></p></div>`;
+}
 // ---- 記録したあとの画面。書いた物は、そのつど保存する。
 let openRecord=null;
 const usualUnit=(crop,work)=>totalKind(work)&&logs().find(r=>r.crop===crop&&r.qty&&totalKind(r.work)===totalKind(work))?.unit||'kg';
@@ -352,6 +375,7 @@ function recordSheet(row,{fresh=false,before=null,from=null}={}) {
       ${fresh&&before?`<p class="record-plan">${before.date<row.date?shortDate(before.date)+'の':''}予定を終わりにしました。</p>`:''}
       <div class="record-links"><button type="button" class="outline" id="record-edit">${icon('pen',17)}内容を直す</button>${fresh?`<button type="button" class="outline" id="record-undo">${icon('history',17)}取り消す</button>`:
         `<button type="button" class="outline remove" data-remove="${id}">${icon('trash',17)}削除</button>`}</div>
+      ${fresh&&done?grownNote(row):''}
       ${done||fresh?'':`<button type="button" class="primary tall" id="record-done">${icon('check',24)}終わった</button>
         ${row.date>t?`<button type="button" class="outline tall" id="record-today">今日やる</button>`:`<button type="button" class="outline tall" id="record-tomorrow">明日にする</button>`}`}
       ${kind?`<div class="record-part"><label for="record-qty">${kind}した量</label><div class="quantity"><input id="record-qty" name="qty" type="text" inputmode="decimal" value="${esc(row.qty)}" maxlength="12" placeholder="例　20.5" autocomplete="off">
