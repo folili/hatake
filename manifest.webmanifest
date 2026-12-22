@@ -1,0 +1,15 @@
+{
+  "name":"農作業日誌",
+  "short_name":"農作業日誌",
+  "lang":"ja",
+  "start_url":"./",
+  "scope":"./",
+  "display":"standalone",
+  "background_color":"#f8f9f5",
+  "theme_color":"#226341",
+  "icons":[
+    {"src":"assets/icon-192.png","type":"image/png","sizes":"192x192","purpose":"any"},
+    {"src":"assets/icon-512.png","type":"image/png","sizes":"512x512","purpose":"any"},
+    {"src":"assets/icon-512.png","type":"image/png","sizes":"512x512","purpose":"maskable"}
+  ]
+}
