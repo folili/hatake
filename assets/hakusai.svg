@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <defs>
+    <linearGradient id="rib" x2=".25" y2="1">
+      <stop stop-color="#e3f0b4"/>
+      <stop offset=".45" stop-color="#fbfdf0"/>
+      <stop offset="1" stop-color="#e6ecd0"/>
+    </linearGradient>
+    <linearGradient id="leaf" x1=".2" x2=".75" y2="1">
+      <stop stop-color="#a6d254"/>
+      <stop offset=".55" stop-color="#cbe48a"/>
+      <stop offset="1" stop-color="#eaf3c9"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="60" cy="109" rx="40" ry="6" fill="#4c4a1c" opacity=".12"/>
+  <path fill="#3d7d38" d="M27 47q-9-9 1-17-1-12 11-12 3-11 14-8 8-8 16-1 12-4 16 7 11 1 9 12 9 8 0 18l-9 34H36z"/>
+  <path fill="#6aa83b" d="M42 107C21 92 11 63 21 41q-5-9 5-13 1-9 11-7l10 9 7 78z"/>
+  <path fill="#559636" d="M78 107c21-15 31-44 21-66 5-9-5-13-5-13-1-9-11-7-11-7l-10 9-7 78z"/>
+  <path fill="#eef4d6" d="M44 107C27 93 20 70 26 45q8 19 13 26l13 37zm33 0c17-14 24-37 18-62-8 19-10 22-13 26l-13 37z"/>
+  <path stroke="#a7ce5f" stroke-width="2" stroke-linecap="round" d="M27 56q-5-4-6-9m8 19q-7-3-10-10m74 0q5-4 6-9m-8 19q7-3 10-10"/>
+  <path fill="url(#leaf)" d="M60 111C35 108 28 74 36 48q-6-9 4-14-1-11 11-9 4-9 12-4 9-5 13 4 11-1 9 9 9 6 2 14c8 26 0 60-27 63"/>
+  <path fill="#86bf43" d="M36 48q-6-9 4-14-1-11 11-9 4-9 12-4 9-5 13 4 11-1 9 9 9 6 2 14-3-6-8-8 1-7-6-8-4-5-10-2-6-4-11 2-7 0-7 7-7 2-9 9"/>
+  <path fill="url(#rib)" d="M60 111c-18-4-20-32-9-58q9-13 18 0c11 26 9 54-9 58"/>
+  <path stroke="#b9d987" stroke-width="2" stroke-linecap="round" d="M52 55q-7-6-9-13m5 25q-8-4-11-12m32 0q7-6 9-13m-5 25q8-4 11-12M56 47q-3-8-2-15m9 15q3-8 2-15"/>
+  <path stroke="#d9e3b8" stroke-width="1.8" stroke-linecap="round" d="M55 99q-6-17 0-36m10 36q6-17 0-36m-5 41V66"/>
+</svg>

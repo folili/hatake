@@ -6,7 +6,7 @@ let timerDraft=null, timerEdit=null, timerSnapshot=null, activeTimerKey='', time
 let timerPrev=null;
 const longRun=6*3600*1000;
 const blankSize=()=>({size:'',boxes:'',price:''});
-const baseTimer=(crop=activeCrops[0])=>({
+const baseTimer=(crop=packCrops()[0])=>({
   crop,field:usualField(crop),date:today(),note:'',phase:'idle',elapsedMs:0,started:0,
   hours:'0',minutes:'0',seconds:'0',rows:lastSizes(crop),autoDate:today(),finishedAt:0
 });
@@ -172,7 +172,7 @@ function timerScreen(){
     <div id="timer-view" class="timer-grid">
       <div class="panel timer-panel">
         ${!timerEdit&&!activeCrops.includes(t.crop)?`<p class="board-help">${cropLabel(t.crop)}はホームの表示から外れています。入力中の箱詰めは引き続き保存できます。</p>`:''}
-        ${cropChoices(t.crop,'timer-crop')}
+        ${cropChoices(t.crop,'timer-crop',packCrops())}
         ${timerControls(t)}
         <div class="editor-row">
           <label>作業日<input type="date" name="date" min="1900-01-01" max="${today()}" value="${esc(t.date)}"></label>

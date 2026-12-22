@@ -354,7 +354,7 @@ fieldset { border:none; min-width:0; }
   .choices { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .choices button { min-height:43px; }
   .crop-choice { gap:5px; }
-  .crop-choice span { font-size:14px; min-height:76px; }
+  .crop-choice span,.crop-choice .garden-tile { font-size:14px; min-height:76px; }
   .crop-choice img { width:38px; }
   .editor-row { gap:8px; grid-template-columns:1.1fr 1fr; }
   .sheet-body input:not([type=radio]) { padding:10px 8px; }
@@ -373,7 +373,7 @@ fieldset { border:none; min-width:0; }
   .crop-card small { font-size:12px; }
   .crop-card b { font-size:16px; }
   .editor-row { grid-template-columns:1fr; }
-  .crop-choice span { font-size:13px; }
+  .crop-choice span,.crop-choice .garden-tile { font-size:13px; }
   .sheet-body { padding:14px 12px; }
   .sheet-foot { padding-left:12px; padding-right:12px; }
 }
@@ -512,12 +512,33 @@ nav {gap:clamp(12px,1.65vw,26px)}
 .crop-tabs button,.sum-row b,.badge,.crop-card b,.timer-banner b { overflow-wrap:anywhere; min-width:0; }
 .crop-tabs button { word-break:normal; }
 .extra { --tint:#e9f4ee; --fg:#265f46; --tag:#dff0e9; }
+/* 家庭菜園の野菜は1つの色でそろえ、出荷する作物と見分ける。 */
+.garden { --tint:#f2eef8; --fg:#5b4a82; --tag:#e6dff3; }
+.garden-tile { border:1px solid #dbe2da; border-radius:11px; min-height:83px; height:100%; padding:5px 2px; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:5px; font-size:inherit; font-weight:650; }
+.garden-tile[aria-expanded=true],.garden-choice input:checked+span,.garden-tabs button[aria-pressed=true] { color:var(--leaf); background:#eaf5e9; border-color:#2a764f; box-shadow:inset 0 0 0 1px #2a764f; }
+.garden-choice,.garden-tabs { display:flex; flex-wrap:wrap; gap:8px; }
+.garden-choice { margin-top:9px; }
+.garden-choice[hidden] { display:none; }
+.garden-choice span,.garden-tabs button { display:flex; align-items:center; gap:7px; min-height:46px; padding:4px 14px 4px 9px; border:1px solid #dbe2da; border-radius:23px; font-size:15px; overflow-wrap:anywhere; }
+.garden-tabs button:first-child { padding-left:14px; }
+.garden-choice img,.garden-tabs img { width:28px; }
+.garden-tabs { margin:-8px 0 20px; }
+.garden-head { font-size:15px; color:var(--dim); padding:14px 16px 10px; border-top:1px solid var(--line); }
+.garden-head+.sum-row { border-top:0; padding-top:4px; }
+.garden-head~.sum-row img { width:44px; }
 .no-crops { text-align:center; padding:8px 12px 36px; }
 .no-crops .empty { padding-bottom:22px; }
 .board-sheet { width:min(94%,500px); }
 .board-help { font-size:15px; line-height:1.7; color:#506356; }
 .timer-panel .board-help { margin-bottom:14px; }
-#board-options { display:grid; gap:9px; }
+#board-options h3 { font-size:15px; margin:0 0 8px; }
+#board-options .board-group+h3 { margin-top:20px; }
+.board-group { display:grid; gap:9px; }
+.board-group.garden { grid-template-columns:repeat(auto-fit,minmax(168px,1fr)); }
+#board-options .garden .board-option { min-height:60px; padding:6px 9px; gap:7px; }
+#board-options .garden .crop-img { width:32px; }
+#board-options .garden b { font-size:16px; }
+.board-sheet .segmented { margin-top:7px; }
 #board-options .board-option { position:relative; display:flex; gap:16px; align-items:center; padding:9px 16px; border:1.5px solid #dce3dc; border-radius:14px; cursor:pointer; min-height:74px; }
 .board-option .crop-img { width:53px; }
 .board-option span { display:grid; flex:1; gap:1px; overflow-wrap:anywhere; }
@@ -542,10 +563,12 @@ nav {gap:clamp(12px,1.65vw,26px)}
 @media(max-width:610px) {
   .board-sheet { width:100%; }
   #board-options .board-option { padding:8px 12px; min-height:66px; gap:12px; }
+  .garden-tabs { margin:-2px 0 12px; }
+  .garden-head { padding:12px 0 6px; }
   .board-option .crop-img { width:46px; }
   .board-option b { font-size:17px; }
   .board-help { font-size:14px; }
-  .crop-choice span { min-width:0; }
+  .crop-choice span,.garden-tile { min-width:0; }
   .timer-banner b { flex:1; text-align:left; }
   .timer-banner>span,.timer-banner strong { flex:none; }
 }
@@ -606,10 +629,30 @@ nav {gap:clamp(12px,1.65vw,26px)}
 .map-field,.map-home { cursor:pointer; outline:none; -webkit-tap-highlight-color:transparent; }
 .map-field .ground { stroke:#fff; stroke-width:2.4; stroke-linejoin:round; }
 .map-field { opacity:.62; }
-.map-field.today,.map-field.finished { opacity:1; }
+.map-field.today,.map-field.finished,.map-field.glass { opacity:1; }
+.map-field.glass .ground,.map-zoom .tiny { stroke:#86aebb; stroke-width:1.5; stroke-linejoin:round; }
 .map-field.today .ground { stroke:#c9540c; stroke-width:4; }
 .map-field.finished .ground { stroke:#38865b; stroke-width:3; }
 .map-field:focus-visible .ground { stroke:#147355; stroke-width:6; }
+.map-home text { pointer-events:all; }
+.map-zoom { cursor:pointer; outline:none; -webkit-tap-highlight-color:transparent; }
+.map-zoom text { pointer-events:all; }
+.map-zoom .frame { fill:#fff; fill-opacity:.55; stroke:#38705a; stroke-width:1.5; stroke-dasharray:4 3; }
+.map-zoom .tiny { stroke-width:1; }
+.map-zoom.today .frame { stroke:#c9540c; stroke-width:2.5; stroke-dasharray:none; }
+.map-zoom.finished .map-mark circle { fill:#38865b; }
+.map-zoom:focus-visible .frame { stroke:#147355; stroke-width:4; stroke-dasharray:none; }
+.zoom-map .beside { stroke:#fff; stroke-width:2; opacity:.45; }
+.crate { fill:none; stroke:#7b5a35; stroke-width:1.9; stroke-linejoin:round; }
+.zoom-title { margin:14px 2px 8px; font-size:16px; }
+.far-maps { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.far-maps.alone { grid-template-columns:1fr; }
+.far-maps figure { margin:0; min-width:0; }
+.far-maps figcaption { margin:0 2px 5px; font-size:14px; font-weight:600; color:#5d6f62; }
+.zoom-title small { margin-left:8px; font-size:14px; font-weight:600; color:#5d6f62; }
+.map-zoom .tiny.building { fill:#c2683d; }
+.map-home .building { fill:#c2683d; stroke:#fff; stroke-width:1.6; stroke-linejoin:round; }
+.map-home:focus-visible .building { stroke:#147355; stroke-width:3; }
 .map-home:focus-visible circle { stroke:#147355; stroke-width:3; }
 .map-mark circle { fill:#c9540c; stroke:#fff; stroke-width:2; }
 .map-field.finished .map-mark circle { fill:#38865b; }
