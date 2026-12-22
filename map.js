@@ -67,7 +67,7 @@ function samplePlaces() {
     {name:'家',kind:'home',at:at([26,0]),shape:null}],around:near.map(r=>r.map(at))});
 }
 function loadPlaces() {
-  placesBroken=false;places=[];placesAround=[];placesCredit='';
+  placesBroken=false;places=[];placesAround=[];placesCredit='';mapView=null;
   try{
     placesSnapshot=localStorage.getItem(placesKey());
     const data=placesSnapshot!==null?checkPlaces(JSON.parse(placesSnapshot)):isDemo()?samplePlaces():{list:[],around:[]};
@@ -80,6 +80,7 @@ function savePlaces(list,near=placesAround,credit=placesCredit) {
       loadPlaces();notice('地図を読み直しました。もう一度お試しください。');return false;
     }
     const data=checkPlaces({list,around:near,credit}), text=JSON.stringify(data);
+    if(data.list.length!==places.length)mapView=null;
     localStorage.setItem(placesKey(),text);
     placesSnapshot=text;places=data.list;placesAround=data.around;placesCredit=data.credit;
     return true;
@@ -88,7 +89,16 @@ function savePlaces(list,near=placesAround,credit=placesCredit) {
 
 // ---- 今日の仕事と結びつける
 const inPlace=(r,p)=>plain(r.field)===plain(p.name);
-const placeTasks=p=>homeTasks(today()).filter(r=>inPlace(r,p));
+// 地図を指で動かしている間は1秒に何十回も描き直すので、記録から調べたことを覚えておく。
+let placeNotes=null;
+function noted(kind,p,find) {
+  if(!placeNotes)return find();
+  const key=kind+places.indexOf(p);
+  if(!placeNotes.has(key))placeNotes.set(key,find());
+  return placeNotes.get(key);
+}
+const placeTasks=p=>noted('tasks',p,()=>homeTasks(today()).filter(r=>inPlace(r,p)));
+const placeLast=p=>noted('last',p,()=>logs().find(r=>inPlace(r,p)));
 const fieldPlace=name=>name?places.find(p=>p.kind==='field'&&plain(p.name)===plain(name)):undefined;
 // 田んぼやキウイのように、毎年同じ物を作る畑に決めた作物。決めていなければ空。
 const placeFixed=p=>p&&cropKeys.includes(p.crop)?p.crop:'';
@@ -102,7 +112,7 @@ const pictureOf=p=>p.use==='garden'?'garden':p.use?'':placeCrop(p);
 function placeCrop(p) {
   if(placeFixed(p))return placeFixed(p);
   const now=placeTasks(p);
-  return (now.find(r=>!r.done)||now[0]||logs().find(r=>inPlace(r,p)))?.crop||'';
+  return (now.find(r=>!r.done)||now[0]||placeLast(p))?.crop||'';
 }
 
 // ---- 描く
@@ -116,7 +126,7 @@ function mapItem(p,flat) {
   const [x,y]=flat(p.at), [w,h]=p.house?[3,10]:[22,16];
   return {p,x,y,ring:p.shape?p.shape.map(flat):p.kind==='home'?[[x,y]]:[[x-w,y-h],[x+w,y-h],[x+w,y+h],[x-w,y+h]]};
 }
-// ハウスと、そのまわりの建物。小さくて押せないときは、下の拡大図に描く。
+// ハウスと、そのまわりの建物。小さいうちは「ハウス5棟」とまとめ、近づくと1棟ずつ描く。
 function houseGroup(list) {
   const houses=list.filter(p=>p.house);
   return houses.length?list.filter(p=>p.house||p.kind==='home'&&p.shape&&houses.some(h=>meters(h,p)<45)):[];
@@ -140,7 +150,7 @@ function placeNames(items,taken,width,height) {
   const letters=(name,x,y)=>{const w=Math.min(8,[...name].length)*13;return [x-w/2,y-11,x+w/2,y+3]};
   taken=[...taken,...items.map(i=>boxOf(i.ring))];
   for(const item of items){
-    const b=boxOf(item.ring), half=Math.min(8,[...item.p.name].length)*6.5, cx=(b[0]+b[2])/2, cy=(b[1]+b[3])/2+4.5;
+    const b=boxOf(item.seen||item.ring), half=Math.min(8,[...item.p.name].length)*6.5, cx=(b[0]+b[2])/2, cy=(b[1]+b[3])/2+4.5;
     const spots=[[cx,b[3]+14],[cx,b[1]-5],[b[0]-4-half,cy],[b[2]+4+half,cy]].map(([x,y])=>{
       const t=letters(item.p.name,x,y), out=Math.max(0,-t[0])+Math.max(0,t[2]-width)+Math.max(0,-t[1])+Math.max(0,t[3]-height);
       return {x,y,t,cost:out*100+taken.reduce((n,r)=>n+Math.max(0,Math.min(t[2],r[2])-Math.max(t[0],r[0]))*Math.max(0,Math.min(t[3],r[3])-Math.max(t[1],r[1])),0)};
@@ -149,17 +159,41 @@ function placeNames(items,taken,width,height) {
     taken.push(item.label.t);
   }
 }
-function mapLayout(list) {
+// 四角い窓からはみ出した分を切り落とす。畑の一部だけが見えているとき、名前を見えている所へ出すのに使う。
+function clipRing(ring,width,height) {
+  for(const [k,edge,side] of [[0,0,1],[0,width,-1],[1,0,1],[1,height,-1]]){
+    const inside=q=>(q[k]-edge)*side>=0, kept=[];
+    ring.forEach((q,i)=>{
+      const p=ring[(i+ring.length-1)%ring.length], t=(edge-p[k])/(q[k]-p[k]);
+      if(inside(p)!==inside(q))kept.push([p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t]);
+      if(inside(q))kept.push(q);
+    });
+    ring=kept;
+  }
+  return ring;
+}
+// view は拡大の様子。z＝倍率、x・y＝全体の地図のどこを真ん中に見ているか。空なら全体。
+// 畑の形だけを大きくし、文字と印の大きさは変えない。
+function mapLayout(list,view=null) {
   const flat=flatten(list), items=list.map(p=>mapItem(p,flat));
   const points=items.flatMap(i=>i.ring);
   const box=boxOf;
-  const [x1,y1,x2,y2]=box(points);
-  const scale=Math.min((mapWidth-52)/Math.max(x2-x1,90),324/Math.max(y2-y1,70));
+  const [x1,y1,x2,y2]=box(points), group=houseGroup(list), only=list.every(p=>p.house||p.kind==='home');
+  const scale=Math.min((mapWidth-52)/Math.max(x2-x1,only?26:90),324/Math.max(y2-y1,only?26:70));
   // 縦に長い並びでも畑が小さくならないよう、地図の高さは並びに合わせる。
-  const mapHeight=Math.round(Math.min(380,Math.max(250,(y2-y1)*scale+56)));
-  const place=q=>[mapWidth/2+(q[0]-(x1+x2)/2)*scale,mapHeight/2+(q[1]-(y1+y2)/2)*scale];
+  const mapHeight=Math.round(Math.min(380,Math.max(group.length?320:250,(y2-y1)*scale+56)));
+  const z=view?.z||1, whole=q=>[mapWidth/2+(q[0]-(x1+x2)/2)*scale,mapHeight/2+(q[1]-(y1+y2)/2)*scale];
+  const place=q=>{const [x,y]=whole(q);return view?[mapWidth/2+(x-view.x)*z,mapHeight/2+(y-view.y)*z]:[x,y]};
+  // ハウスのまわりが、ちょうど1枚に収まる見方。
+  let houses=null;
+  if(group.length){
+    const b=box(items.filter(i=>group.includes(i.p)).flatMap(i=>i.ring.map(whole)));
+    houses={z:Math.max(1,Math.min((mapWidth-44)/(b[2]-b[0]),(mapHeight-44)/(b[3]-b[1]),14/scale)),x:(b[0]+b[2])/2,y:(b[1]+b[3])/2};
+  }
+  const most=Math.max(4,14/scale,houses?houses.z*1.5:0);
   let rough=false;
   for(const item of items){
+    item.spot=whole([item.x,item.y]);
     [item.x,item.y]=place([item.x,item.y]);
     item.ring=item.ring.map(place);
     if(item.p.kind==='home'){item.w=20;item.h=20;continue}
@@ -171,10 +205,10 @@ function mapLayout(list) {
     return Math.min(p[2],q[2])-Math.max(p[0],q[0])>1&&Math.min(p[3],q[3])-Math.max(p[1],q[1])>1;
   };
   // 形まで入った畑は実際の並びのまま描く。豆粒になるときと、場所だけの四角い印が重なるときだけ、広げて離す。
-  const group=houseGroup(list), zoomed=items.some(i=>i.p.house&&thin(i.ring)<26);
+  const zoomed=!!houses&&z<houses.z*.7&&items.some(i=>i.p.house&&thin(i.ring)<26);
   for(const item of items)item.tucked=zoomed&&group.includes(item.p)&&(!!item.p.house||Math.max(...[0,1].map(k=>box(item.ring)[k+2]-box(item.ring)[k]))<16);
   const plots=items.filter(i=>i.p.kind==='field'&&!i.tucked);
-  rough=plots.some(i=>i.size<(i.p.shape?24:40))||plots.some((a,i)=>plots.slice(i+1).some(b=>(!a.p.shape||!b.p.shape)&&cover(a,b)));
+  rough=!view&&(plots.some(i=>i.size<(i.p.shape?24:40))||plots.some((a,i)=>plots.slice(i+1).some(b=>(!a.p.shape||!b.p.shape)&&cover(a,b))));
   for(const item of items){
     item.building=!rough&&!item.tucked&&item.p.kind==='home'&&!!item.p.shape;
     if(!item.building)continue;
@@ -191,10 +225,17 @@ function mapLayout(list) {
     item.w=Math.max(...item.ring.map(q=>Math.abs(q[0]-item.x)))+3;
     item.h=Math.max(...item.ring.map(q=>Math.abs(q[1]-item.y)))+3;
   }
+  const many=group.filter(p=>p.house), houseLabel=many.length>1?`ハウス${many.length}棟`:many[0]?.name;
+  let frame=null;
   if(rough){
-    // 広げて描くときは、ハウスは拡大図だけに出す。小屋は家と同じ印に戻す。
+    // 広げて描くときは、ハウスは1つの印にまとめる。小屋は家と同じ印に戻す。
     for(const item of items)if(item.tucked&&!item.p.house){item.tucked=false;item.w=item.h=20}
-    const loose=items.filter(i=>!i.tucked);
+    const loose=items.filter(i=>!i.tucked), hidden=items.filter(i=>i.tucked);
+    if(hidden.length){
+      const b=box(hidden.flatMap(i=>i.ring)), x=(b[0]+b[2])/2, y=(b[1]+b[3])/2, w=Math.min(8,[...houseLabel].length)*6.5+7;
+      frame={p:{name:houseLabel},x,y,w,h:17,ring:[[x-w,y-15],[x+w,y-15],[x+w,y+15],[x-w,y+15]],mark:true};
+      loose.push(frame);
+    }
     const move=(item,dx,dy)=>{
       const nx=Math.min(mapWidth-item.w-6,Math.max(item.w+6,item.x+dx)), ny=Math.min(mapHeight-item.h-10,Math.max(item.h+10,item.y+dy));
       item.ring=item.ring.map(q=>[q[0]+nx-item.x,q[1]+ny-item.y]);item.x=nx;item.y=ny;
@@ -214,19 +255,28 @@ function mapLayout(list) {
     loose.forEach(i=>move(i,0,0));
   }
   // 家の名前は印の下に出すので、下の端で切れないように持ち上げる。
-  for(const item of items)if(item.p.kind==='home'&&!item.building)item.y=Math.min(item.y,mapHeight-37);
-  const tucked=rough?[]:items.filter(i=>i.tucked), named=items.filter(i=>i.building);
-  let frame=null;
+  if(!view)for(const item of items)if(item.p.kind==='home'&&!item.building)item.y=Math.min(item.y,mapHeight-37);
+  // 拡大しているときは、窓の外の畑を省き、一部だけ見えている畑は見えている所に名前を出す。
+  if(view)for(const item of items){
+    const b=box(item.ring), point=item.p.kind==='home'&&!item.building;
+    item.near=true;
+    item.away=point?item.x<-20||item.x>mapWidth+20||item.y<-20||item.y>mapHeight+20:b[2]<1||b[0]>mapWidth-1||b[3]<1||b[1]>mapHeight-1;
+    if(point||item.away||b[0]>=0&&b[1]>=0&&b[2]<=mapWidth&&b[3]<=mapHeight)continue;
+    const seen=clipRing(item.ring,mapWidth,mapHeight);
+    if(seen.length<3)item.away=true;
+    else{item.seen=seen;[item.x,item.y]=middle(seen)}
+  }
+  const shown=items.filter(i=>!i.away), tucked=rough?[]:shown.filter(i=>i.tucked), named=shown.filter(i=>i.building);
   if(tucked.length){
     const b=box(tucked.flatMap(i=>i.ring));
-    frame={p:{name:'拡大図'},ring:[[b[0]-3,b[1]-3],[b[2]+3,b[1]-3],[b[2]+3,b[3]+3],[b[0]-3,b[3]+3]]};
+    frame={p:{name:houseLabel},ring:[[b[0]-3,b[1]-3],[b[2]+3,b[1]-3],[b[2]+3,b[3]+3],[b[0]-3,b[3]+3]]};
   }
-  placeNames([...named,...(frame?[frame]:[])],items.filter(i=>!i.tucked&&!i.building).flatMap(i=>{
+  placeNames([...named,...(frame&&!frame.mark?[frame]:[])],shown.filter(i=>!i.tucked&&!i.building).flatMap(i=>{
     const w=Math.min(8,[...i.p.name].length)*6.5;
-    return i.p.kind==='field'?[box(i.ring),[i.x-w,i.y-6,i.x+w,i.y+8]]:[[i.x-17,i.y-17,i.x+17,i.y+34]];
+    return i.p.kind==='field'?[box(i.seen||i.ring),[i.x-w,i.y-6,i.x+w,i.y+8]]:[[i.x-17,i.y-17,i.x+17,i.y+34]];
   }),mapWidth,mapHeight);
   const near=rough?[]:placesAround.map(r=>r.map(q=>place(flat(q)))).filter(r=>r.some(q=>q[0]>-20&&q[0]<mapWidth+20&&q[1]>-20&&q[1]<mapHeight+20));
-  return {items,near,rough,mapHeight,frame,zoomed};
+  return {items:shown,near,rough,mapHeight,frame,houses,most};
 }
 function mapPath(ring) {
   return 'M'+ring.map(q=>q[0].toFixed(1)+' '+q[1].toFixed(1)).join('L')+'Z';
@@ -263,18 +313,29 @@ function homeShape({p,x,y},i) {
     <path transform="translate(${(x-10).toFixed(1)} ${(y-11).toFixed(1)}) scale(.84)" d="M3 11 12 3l9 8v10h-6v-7H9v7H3Z" fill="#c2683d"/>
     <text x="${x.toFixed(1)}" y="${(y+30).toFixed(1)}">${shortName(p.name)}</text></g>`;
 }
-function fieldShape({p,ring,x,y},i,right=mapWidth) {
-  const tasks=placeTasks(p), crop=pictureOf(p), d=mapPath(ring), b=boxOf(ring), picture=crop&&b[3]-b[1]>38&&b[2]-b[0]>28;
+// 近づいたときだけ、作っている物と、今日の作業か前回の作業を書く。
+function placeDetails(p,letters) {
+  const next=placeTasks(p).find(r=>!r.done), r=next||placeLast(p), crop=placeCrop(p);
+  return [p.use?usesOf(p)[p.use][0]:crop?crops[crop].name:'',
+    r?`${next?'今日':relative(r.date)} ${p.use==='garden'?crops[r.crop].name+'の':''}${r.work}`:''].filter(Boolean)
+    .map(s=>esc([...s].length>letters?[...s].slice(0,letters-1).join('')+'…':s));
+}
+const detailText=(lines,x,y)=>lines.map((s,n)=>`<text class="map-detail" x="${x.toFixed(1)}" y="${(y+n*15).toFixed(1)}">${s}</text>`).join('');
+function fieldShape({p,ring,x,y,seen=ring,near=false},i,right=mapWidth) {
+  const tasks=placeTasks(p), crop=pictureOf(p), d=mapPath(ring), b=boxOf(seen), w=b[2]-b[0], h=b[3]-b[1];
+  const lines=near&&w>110&&h>88?placeDetails(p,Math.min(13,Math.floor((w-14)/12))):[], more=lines.length*15, picture=crop&&h-more>38&&w>28;
   // 絵と名前を合わせた高さが畑からはみ出すときは、絵を小さくする。
-  const size=Math.min(30,b[3]-b[1]-20), half=(size+14)/2;
+  const size=picture?Math.min(more?42:30,h-more-20):0, top=y-(size+14+more)/2, base=picture||more?top+size+13:y+5;
+  // 端に少しだけ見えている畑には、名前を出さない。
+  const named=seen===ring||(h>20&&w>Math.min(8,[...p.name].length)*13);
   // 絵が入らない小さい畑では、件数の丸を右横へ出して、自分と隣の畑の名前を隠さない。
   const bx=Math.min(right-13,b[2]+(picture?-3:9)).toFixed(1), by=(picture?Math.max(13,b[1]+5):y).toFixed(1);
-  return `<g class="map-field ${taskState(tasks)}" data-place="${i}" role="button" tabindex="0"
+  return `<g class="map-field ${taskState(tasks)}${more?' close':''}" data-place="${i}" role="button" tabindex="0"
     aria-label="${esc(p.name)} ${p.use?usesOf(p)[p.use][0]+' ':''}${taskWords(tasks)}">
-    <path d="${d}" fill="${fieldColor(p)}"/>${p.use==='rest'?'':`<pattern id="rows-${i}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(${furrow(ring)})"><path d="M0 3.5H7" stroke="#fff" stroke-opacity=".42" stroke-width="2.2"/></pattern>
+    <path d="${d}" fill="${fieldColor(p)}"/>${p.use==='rest'?'':`<pattern id="rows-${i}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="translate(${ring[0].map(n=>n.toFixed(1)).join(' ')}) rotate(${furrow(ring)})"><path d="M0 3.5H7" stroke="#fff" stroke-opacity=".42" stroke-width="2.2"/></pattern>
     <path d="${d}" fill="url(#rows-${i})"/>`}<path class="ground" d="${d}" fill="none"/>
-    ${picture?`<image href="${pictures[crop]||'assets/sprout.svg'}" x="${(x-size/2).toFixed(1)}" y="${(y-half-1).toFixed(1)}" width="${size.toFixed(1)}" height="${size.toFixed(1)}"/>`:''}
-    <text x="${x.toFixed(1)}" y="${(y+(picture?half-1:5)).toFixed(1)}">${shortName(p.name)}</text>
+    ${picture&&named?`<image href="${pictures[crop]||'assets/sprout.svg'}" x="${(x-size/2).toFixed(1)}" y="${(top-1).toFixed(1)}" width="${size.toFixed(1)}" height="${size.toFixed(1)}"/>`:''}
+    ${named?`<text x="${x.toFixed(1)}" y="${base.toFixed(1)}">${shortName(p.name)}</text>${detailText(lines,x,base+16)}`:''}
     ${taskMark(tasks,bx,by)}</g>`;
 }
 // 離れた畑の小さい地図。家から見た向きと道のりの目安（まっすぐ測った長さ）を上に書く。
@@ -300,43 +361,26 @@ function houseColor(p) {
   return p.use?houseUses[p.use][1]:crop?cropColor(crop):'#fbfdfd';
 }
 // ハウスは縦に細長いので、名前も縦に並べて中に入れる。
-function houseShape({p,ring,x,y},i) {
-  const b=boxOf(ring), w=b[2]-b[0], h=b[3]-b[1], tasks=placeTasks(p), crop=pictureOf(p);
-  const mark=p.use==='store'?`<path class="crate" d="M3 9h18v11H3Zm0 0 2.5-5h13L21 9M9.5 13h5"/>`:p.use||crop?`<image href="${pictures[crop]||'assets/sprout.svg'}" width="24" height="24"/>`:'';
-  const flatName=w>[...p.name].length*13+8, lid=tasks.length?6:0, room=h-6-lid-(mark&&h>54?18:0);
+function houseShape({p,ring,x,y,seen=ring,near=false},i) {
+  const b=boxOf(seen), w=b[2]-b[0], h=b[3]-b[1], tasks=placeTasks(p), crop=pictureOf(p), named=seen===ring||(h>40&&w>16);
+  const flatName=w>[...p.name].length*13+8, lines=near&&flatName&&h>88?placeDetails(p,Math.floor((w-4)/12)):[], more=lines.length*15;
+  const mark=!named?'':p.use==='store'?`<path class="crate" d="M3 9h18v11H3Zm0 0 2.5-5h13L21 9M9.5 13h5"/>`:p.use||crop?`<image href="${pictures[crop]||'assets/sprout.svg'}" width="24" height="24"/>`:'';
+  const lid=tasks.length?6:0, room=h-6-lid-(mark&&h>54?18:0);
   let cells=flatName?[shortName(p.name)]:p.name.match(/[0-9０-９]{1,2}|[^0-9０-９]/gu).map(c=>/[ー－\-]/.test(c)?'｜':c);
   if(!flatName&&cells.length*10>room)cells=[...cells.slice(0,Math.max(1,Math.floor(room/10)-1)),'︙'];
-  const size=flatName?13:Math.min(14.5,Math.max(10,room/cells.length)), tall=cells.length*size, top=(b[1]+b[3]+lid)/2-(tall+(mark&&h>54?18:0))/2;
+  const size=flatName?13:Math.min(14.5,Math.max(10,room/cells.length)), tall=cells.length*size, top=(b[1]+b[3]+lid)/2-(tall+more+(mark&&h>54?18:0))/2;
   return `<g class="map-field glass ${taskState(tasks)}" data-place="${i}" role="button" tabindex="0"
     aria-label="${esc(p.name)} ${p.use?houseUses[p.use][0]+' ':''}${taskWords(tasks)}">
     <path class="ground" d="${mapPath(ring)}" fill="${houseColor(p)}"/>
-    <text style="font-size:${(size*.93).toFixed(1)}px">${cells.map((c,n)=>`<tspan x="${x.toFixed(1)}" y="${(top+size*(n+.86)).toFixed(1)}">${flatName?c:esc(c)}</tspan>`).join('')}</text>
-    ${mark&&h>54?`<g transform="translate(${(x-8).toFixed(1)} ${(top+tall+2).toFixed(1)}) scale(.667)">${mark}</g>`:''}
+    ${named?`<text style="font-size:${(size*.93).toFixed(1)}px">${cells.map((c,n)=>`<tspan x="${x.toFixed(1)}" y="${(top+size*(n+.86)).toFixed(1)}">${flatName?c:esc(c)}</tspan>`).join('')}</text>${detailText(lines,x,top+tall+12)}`:''}
+    ${mark&&h>54?`<g transform="translate(${(x-8).toFixed(1)} ${(top+tall+more+2).toFixed(1)}) scale(.667)">${mark}</g>`:''}
     ${taskMark(tasks,x.toFixed(1),Math.max(13,b[1]-7).toFixed(1))}</g>`;
 }
-function houseMap(list) {
-  const group=houseGroup(list), flat=flatten(group), items=group.map(p=>mapItem(p,flat));
-  const [x1,y1,x2,y2]=boxOf(items.flatMap(i=>i.ring)), scale=Math.min((mapWidth-44)/(x2-x1),262/(y2-y1),12);
-  const height=Math.round(Math.max(110,(y2-y1)*scale+44)), place=q=>[mapWidth/2+(q[0]-(x1+x2)/2)*scale,height/2+(q[1]-(y1+y2)/2)*scale];
-  for(const item of items){[item.x,item.y]=place([item.x,item.y]);item.ring=item.ring.map(place)}
-  const homes=items.filter(i=>i.p.kind==='home');
-  placeNames(homes,items.filter(i=>i.p.house).map(i=>boxOf(i.ring)),mapWidth,height);
-  const around=[...placesAround.map(r=>[r,'#e2e9cd']),...places.filter(p=>p.kind==='field'&&!p.house&&p.shape).map(p=>[p.shape,fieldColor(p)])]
-    .map(([r,color])=>[r.map(q=>place(flat(q))),color]).filter(([r])=>{const b=boxOf(r);return b[2]>0&&b[0]<mapWidth&&b[3]>0&&b[1]<height});
-  const order=[...homes,...items.filter(i=>i.p.house).sort((a,b)=>!!placeTasks(a.p).length-!!placeTasks(b.p).length)];
-  const today=items.filter(i=>i.p.house&&placeTasks(i.p).some(r=>!r.done)).length;
-  return `<h3 class="zoom-title">ハウスのまわり<small>${today?`今日 ${today}か所`:'拡大図'}</small></h3>
-    <svg class="field-map zoom-map" viewBox="0 0 ${mapWidth} ${height}" role="group" aria-label="ハウスのまわりの拡大図">
-    <rect width="${mapWidth}" height="${height}" fill="#eef2df"/>
-    ${around.map(([r,color])=>`<path class="beside" d="${mapPath(r)}" fill="${color}"/>`).join('')}
-    ${items.map(i=>`<path class="pad" data-pad="${places.indexOf(i.p)}" d="${mapPath(i.ring)}"/>`).join('')}
-    ${order.map(i=>(i.p.house?houseShape:buildingShape)(i,places.indexOf(i.p))).join('')}
-    <g class="north"><path d="M0 -9 5 5 0 2 -5 5Z"/><text y="17">北</text></g></svg>`;
-}
-function fieldMap() {
-  const {main,far}=placeGroups(), beyond=far.length?farMap(far,main):'';
-  if(main.every(p=>p.kind==='home'||p.house))return houseMap(main)+beyond;
-  const {items,near,rough,mapHeight,frame,zoomed}=mapLayout(main);
+// 地図の中身。指で動かすたびに、ここだけを描き直す。
+let mapBase=null;
+function drawMap() {
+  const {main}=placeGroups(), {items,near,rough,mapHeight,frame,houses,most}=mapLayout(main,mapView);
+  mapBase={height:mapHeight,most,houses,rough,spots:items.map(i=>({at:[i.x,i.y],spot:i.spot}))};
   const shapes=items.map(item=>{
     const {p}=item, i=places.indexOf(p);
     if(item.tucked)return '';
@@ -347,16 +391,146 @@ function fieldMap() {
   const pads=items.map(item=>!item.tucked&&(item.p.kind==='field'||item.building)?`<path class="pad" data-pad="${places.indexOf(item.p)}" d="${mapPath(item.ring)}"/>`:'').join('');
   // 今日の畑を最後に描き、隣の畑に印が隠れないようにする。
   const order=shapes.map((s,i)=>[s,items[i].p.kind==='field'&&placeTasks(items[i].p).length?1:0]).sort((a,b)=>a[1]-b[1]).map(s=>s[0]);
-  // ハウスは、この地図では形だけを枠で囲んで見せ、押すと下の拡大図へ動く。
-  const inside=items.filter(i=>i.tucked), waiting=inside.flatMap(i=>i.p.house?placeTasks(i.p):[]);
-  const tuck=frame?`<g class="map-zoom ${taskState(waiting)}" data-zoom role="button" tabindex="0" aria-label="ハウスのまわりの拡大図へ">
-    <path class="frame" d="${mapPath(frame.ring)}"/>${inside.map(i=>`<path class="${i.p.house?'tiny':'tiny building'}" d="${mapPath(i.ring)}" ${i.p.house?`fill="${houseColor(i.p)}"`:''}/>`).join('')}
-    <text x="${frame.label.x.toFixed(1)}" y="${frame.label.y.toFixed(1)}">拡大図</text>${taskMark(waiting,Math.min(mapWidth-13,frame.label.x+32).toFixed(1),Math.max(13,frame.label.y-4.5).toFixed(1))}</g>`:'';
-  return `<svg class="field-map" viewBox="0 0 ${mapWidth} ${mapHeight}" role="group" aria-label="畑の地図">
-    <rect width="${mapWidth}" height="${mapHeight}" fill="#eef2df"/>
+  // 遠くから見ているうちは、ハウスは形だけを描く。押すと、1棟ずつ見える所まで近づく。
+  const inside=items.filter(i=>i.tucked), waiting=inside.flatMap(i=>i.p.house?placeTasks(i.p):[]), label=frame?.label||frame&&{x:frame.x,y:frame.y+5};
+  const tuck=frame?`<g class="map-zoom ${frame.mark?'loose ':''}${taskState(waiting)}" data-zoom role="button" tabindex="0" aria-label="${esc(frame.p.name)} ${taskWords(waiting)} 近づいて見る">
+    <path class="frame" d="${mapPath(frame.ring)}"/>${frame.mark?'':inside.map(i=>`<path class="${i.p.house?'tiny':'tiny building'}" d="${mapPath(i.ring)}" ${i.p.house?`fill="${houseColor(i.p)}"`:''}/>`).join('')}
+    <text x="${label.x.toFixed(1)}" y="${label.y.toFixed(1)}">${shortName(frame.p.name)}</text>${taskMark(waiting,Math.min(mapWidth-13,label.x+[...frame.p.name].length*6.5+13).toFixed(1),Math.max(13,label.y-4.5-(frame.mark?15:0)).toFixed(1))}</g>`:'';
+  return `<rect width="${mapWidth}" height="${mapHeight}" fill="#eef2df"/>
     ${near.length?`<path class="near" d="${near.map(mapPath).join('')}"/>`:''}${pads}${tuck}${order.join('')}
-    <g class="north"><path d="M0 -9 5 5 0 2 -5 5Z"/><text y="17">北</text></g></svg>
-    ${rough?'<p class="map-note">見やすいように、大きさと間隔は実際と変えています。</p>':''}${zoomed?houseMap(main):''}${beyond}`;
+    <g class="north"><path d="M0 -9 5 5 0 2 -5 5Z"/><text y="17">北</text></g>`;
+}
+// 一度でも2本指で広げた端末には、使い方の案内を出さない。
+const pinchKnown=()=>{try{return !!localStorage.getItem(storageKey+'pinch')}catch{return true}};
+function fieldMap() {
+  const {main,far}=placeGroups(), shapes=drawMap();
+  return `<div class="map-view"><svg class="field-map" viewBox="0 0 ${mapWidth} ${mapBase.height}" role="group" aria-label="畑の地図"><g class="map-ink">${shapes}</g></svg></div>
+    ${pinchKnown()?'':'<p class="map-hint">2本指で広げると、近づいて見られます。</p>'}
+    ${mapBase.rough?'<p class="map-note">見やすいように、大きさと間隔は実際と変えています。</p>':''}${far.length?farMap(far,main):''}`;
+}
+
+// ---- 2本指で拡大、拡大中は1本指で移動
+let mapView=null, mapGrip=null, mapMoved=false, mapFrame=0;
+const mapFingers=new Map();
+function paintMap() {
+  const box=$('.map-view');
+  if(!box)return;
+  // 触れている部品を消すと、指の動きがページへ流れてしまう。指を離すまでは隠すだけにして、新しい絵を上に描く。
+  const svg=box.querySelector('svg');
+  let ink=svg.lastElementChild;
+  if(ink.dataset.held){
+    ink.style.display='none';
+    for(const n of ink.querySelectorAll('[id]'))n.removeAttribute('id');
+    ink=svg.appendChild(ink.cloneNode(false));
+    ink.removeAttribute('style');delete ink.dataset.held;
+  }
+  ink.innerHTML=drawMap();
+  box.closest('.map-panel').classList.toggle('zoomed',!!mapView);
+}
+// 地図の spot（全体の地図での位置）が、窓の at に来るように見る。端より外は見せない。
+function lookAt(z,spot,at) {
+  const {height,most}=mapBase, keep=(n,size)=>Math.min(size-size/2/z,Math.max(size/2/z,n));
+  z=Math.min(most,z);
+  return z<1.04?null:{z,x:keep(spot[0]-(at[0]-mapWidth/2)/z,mapWidth),y:keep(spot[1]-(at[1]-height/2)/z,height)};
+}
+function spotAt([x,y]) {
+  if(mapView)return [mapView.x+(x-mapWidth/2)/mapView.z,mapView.y+(y-mapBase.height/2)/mapView.z];
+  if(!mapBase.rough)return [x,y];
+  // 広げて描いた地図では、いちばん近い畑の本当の位置へ寄る。
+  return mapBase.spots.reduce((a,b)=>Math.hypot(b.at[0]-x,b.at[1]-y)<Math.hypot(a.at[0]-x,a.at[1]-y)?b:a).spot;
+}
+function moveMap(view) {
+  mapView=view;
+  placeNotes??=new Map();
+  if(!mapFrame)mapFrame=requestAnimationFrame(()=>{mapFrame=0;paintMap()});
+}
+function mapPoint(e) {
+  const r=$('.map-view svg').getBoundingClientRect(), k=mapWidth/r.width;
+  return [(e.clientX-r.left)*k,(e.clientY-r.top)*k];
+}
+// 指が増えたり減ったりするたびに、いまの見え方を起点に取り直す。
+function gripMap() {
+  const f=[...mapFingers.values()];
+  if(!f.length){mapGrip=null;placeNotes=null;return}
+  const at=[0,1].map(k=>f.reduce((n,p)=>n+p[k],0)/f.length);
+  mapGrip={z:mapView?.z||1,at,spot:spotAt(at),spread:f.length>1?Math.max(20,Math.hypot(f[0][0]-f[1][0],f[0][1]-f[1][1])):0};
+}
+let mapGlide=0;
+// 押して近づくときは、どこへ動いたか分かるように、なめらかに寄る。
+function glideMap(to,after) {
+  const whole={z:1,x:mapWidth/2,y:mapBase.height/2}, from=mapView||whole, end=to||whole, run=++mapGlide;
+  const still=matchMedia('(prefers-reduced-motion:reduce)').matches, start=performance.now();
+  const step=()=>{
+    if(run!==mapGlide)return;
+    const t=still?1:Math.min(1,(performance.now()-start)/320), e=t*t*(3-2*t), mix=(a,b)=>a+(b-a)*e;
+    mapView=t<1?{z:1/mix(1/from.z,1/end.z),x:mix(from.x,end.x),y:mix(from.y,end.y)}:to;
+    placeNotes??=new Map();
+    paintMap();
+    if(t<1)return requestAnimationFrame(step);
+    placeNotes=null;
+    after?.();
+  };
+  step();
+}
+document.addEventListener('pointerdown',e=>{
+  if(!e.target.closest?.('.map-view')||e.pointerType==='mouse'&&e.button)return;
+  if(!mapFingers.size)mapMoved=false;
+  mapGlide++;
+  mapFingers.set(e.pointerId,mapPoint(e));
+  $('.map-view svg').lastElementChild.dataset.held='1';
+  gripMap();
+  if(mapFingers.size<2)return;
+  mapMoved=true;
+  holdFingers();
+  try{localStorage.setItem(storageKey+'pinch','1')}catch{}
+  $('.map-hint')?.remove();
+});
+// 描き直しで指の下の畑が入れ替わっても、動きを受け取り続ける。
+function holdFingers() {
+  for(const id of mapFingers.keys())try{$('.map-view').setPointerCapture(id)}catch{}
+}
+document.addEventListener('pointermove',e=>{
+  if(!mapFingers.has(e.pointerId)||!$('.map-view'))return;
+  mapFingers.set(e.pointerId,mapPoint(e));
+  const f=[...mapFingers.values()], at=[0,1].map(k=>f.reduce((n,p)=>n+p[k],0)/f.length);
+  if(f.length<2){
+    if(!mapView||!mapMoved&&Math.hypot(at[0]-mapGrip.at[0],at[1]-mapGrip.at[1])<7)return;
+    if(!mapMoved){mapMoved=true;holdFingers()}
+  }
+  moveMap(lookAt(f.length>1&&mapGrip.spread?Math.max(1,mapGrip.z*Math.hypot(f[0][0]-f[1][0],f[0][1]-f[1][1])/mapGrip.spread):mapGrip.z,mapGrip.spot,at));
+});
+for(const type of ['pointerup','pointercancel'])document.addEventListener(type,e=>{
+  if(!mapFingers.delete(e.pointerId)||!$('.map-view'))return;
+  gripMap();
+  if(!mapFingers.size)setTimeout(()=>{
+    const inks=[...document.querySelectorAll('.map-ink')], last=inks.pop();
+    if(mapFingers.size||!last)return;
+    inks.forEach(n=>n.remove());
+    delete last.dataset.held;
+  });
+});
+// 動かし終えた指で、下の畑を開いてしまわないようにする。
+document.addEventListener('click',e=>{
+  if(!mapMoved||!e.detail||!e.target.closest?.('.map-view'))return;
+  mapMoved=false;e.stopPropagation();e.preventDefault();
+},true);
+// 画面を作り直すたびに呼ぶ。2本指と、拡大中の1本指では、ページのほうを動かさない。
+function watchMap() {
+  const box=$('.map-view');
+  if(!box)return;
+  const hold=e=>{if((e.touches.length>1||mapView&&e.type==='touchmove')&&e.cancelable)e.preventDefault()};
+  box.addEventListener('touchstart',hold,{passive:false});
+  box.addEventListener('touchmove',hold,{passive:false});
+  // パソコンでは、タッチパッドの2本指か、Ctrlを押しながらのホイール。
+  box.addEventListener('wheel',e=>{
+    if(!e.ctrlKey)return;
+    e.preventDefault();
+    mapGlide++;
+    const at=mapPoint(e);
+    moveMap(lookAt(Math.max(1,(mapView?.z||1)*Math.exp(-Math.max(-60,Math.min(60,e.deltaY))/90)),spotAt(at),at));
+    clearTimeout(watchMap.rest);
+    watchMap.rest=setTimeout(()=>{if(!mapFingers.size)placeNotes=null},400);
+  },{passive:false});
 }
 function mapPanel() {
   if(placesBroken)return '<section class="panel map-panel"><p class="map-note">畑の地図を読み込めませんでした。記録はそのまま使えます。</p></section>';
@@ -365,8 +539,8 @@ function mapPanel() {
     <button class="outline" data-action="places">畑の地図を作る</button></section>`;
   const busy=places.filter(p=>p.kind==='field'&&placeTasks(p).some(r=>!r.done)).length;
   const missing=[...new Set(tasks.filter(r=>!r.done&&r.field&&!places.some(p=>inPlace(r,p))).map(r=>r.field))];
-  return `<section class="panel map-panel"><div class="panel-top"><h2>${icon('pin',23)}今日の畑<small>${busy?`${busy}か所`:tasks.length?'':'予定なし'}</small></h2>
-      ${isDemo()?`<button class="link" data-action="own-map">${icon('pin',17)}自分の地図</button>`:`<button class="link" data-action="places">${icon('pen',17)}地図を直す</button>`}</div>
+  return `<section class="panel map-panel${mapView?' zoomed':''}"><div class="panel-top"><h2>${icon('pin',23)}今日の畑<small>${busy?`${busy}か所`:tasks.length?'':'予定なし'}</small></h2>
+      ${isDemo()?`<button class="link" data-action="own-map">${icon('pin',17)}自分の地図</button>`:`<button class="link" data-action="places">${icon('pen',17)}地図を直す</button>`}<button type="button" class="outline map-whole" data-whole>全体に戻す</button></div>
     ${fieldMap()}
     ${isDemo()?'<p class="map-note">これは見本の地図です。ここを直しても、自分の畑の地図にはなりません。</p>':''}
     ${missing.length?`<p class="map-note">地図に無い畑の作業もあります：${missing.map(esc).join('、')}</p>`:''}
@@ -377,17 +551,23 @@ const usualLabel=p=>p.use?usesOf(p)[p.use][0]:placeFixed(p)?cropLabel(placeFixed
 // ---- 畑を押したとき
 function placeSheet(p) {
   const tasks=placeTasks(p), last=logs().filter(r=>inPlace(r,p)&&r.date<today())[0];
-  const field=p.kind==='field';
+  const field=p.kind==='field', stored=machines.filter(m=>m.place&&plain(m.place)===plain(p.name));
+  // 新しい順に並べ、前へたどると畑の移り変わりが見られるようにする。
+  const shots=field?logs().filter(r=>r.photos&&inPlace(r,p)).flatMap(r=>r.photos.map(id=>({id,label:photoLabel(r)}))):[];
   const route=`https://www.google.com/maps/dir/?api=1&destination=${p.at.join('%2C')}`;
   sheet(`${esc(p.name)}${isDemo()?'<small>お試し</small>':''}`,`<div class="sheet-body options">
+    ${stored.length?`<div class="machine-grid" role="group" aria-label="置いてある農機具">${stored.map(machineCard).join('')}</div>`:''}
     ${field?`<div class="place-tasks">${tasks.map(r=>`<button class="next-row" data-edit="${r.id}">${badge(r.crop)}<b>${esc(r.work)}</b><small>${r.done?'完了':'今日の作業'}</small>${icon('right',18)}</button>`).join('')||'<p>今日の予定はありません。</p>'}</div>
     ${last?`<p>前回は${relative(last.date)}、${cropLabel(last.crop)}の${esc(last.work)}${last.qty?`（${amount(last)}）`:''}です。${last.note?`<br>メモ：${esc(last.note)}`:''}</p>`:''}
+    ${shots.length?`<div class="place-photos"><h3>${p.house?'このハウス':'この畑'}の写真</h3><div class="shots">${shotButtons(shots.slice(0,12),'data-place-shot')}</div>${shots.length>12?`<small>ほか${shots.length-12}枚は、写真を開いて「次」で見られます。</small>`:''}</div>`:''}
     <button class="primary" id="place-plan">${icon('plus',20)}今日ここでやる作業を足す</button>
     <button class="setting" id="place-log">${icon('check',22)}終わった作業を記録${icon('right')}</button>
     <button class="setting" id="place-journal">${icon('book',22)}${p.house?'このハウス':'この畑'}の日誌${icon('right')}</button>`:''}
     <button class="setting" id="place-edit-open">${icon('pen',22)}${field?`名前・${p.house?'使い道':'いつも作る物'}${usualLabel(p)?`<small>${usualLabel(p)}</small>`:''}`:'名前を直す'}${icon('right')}</button>
     ${isDemo()?'<p>自分の畑では、ここからGoogleマップの道案内を開けます。</p>':`<a class="setting" target="_blank" rel="noopener noreferrer" href="${route}">${icon('pin',22)}Googleマップで道案内${icon('right')}</a>`}
   </div>`);
+  fillPhotos(dialog);
+  $('.place-photos')?.addEventListener('click',e=>{const b=e.target.closest('[data-place-shot]');if(b)viewPhotos(shots,+b.dataset.nth)});
   $('#place-edit-open').onclick=()=>editPlace(p);
   if(!field)return;
   const crop=placeFixed(p)||activeCrops.includes(placeCrop(p))?placeCrop(p):p.use==='garden'&&lastGarden()||activeCrops[0];
@@ -424,6 +604,7 @@ function editPlace(p,back=null) {
     const unused=timerDraft&&!timerInProgress(timerDraft);
     if((moved||config)&&!save(rows,config))return;
     if(!savePlaces(places.map(x=>x===p?{...x,name,crop,use}:x))){if(moved)save(before);return}
+    if(name!==p.name&&machines.some(m=>m.place&&plain(m.place)===plain(p.name)))saveMachines(machines.map(m=>m.place&&plain(m.place)===plain(p.name)?{...m,place:name}:m));
     for(const t of [timerDraft,timerEdit])if(t&&field&&inPlace(t,p))t.field=name;
     if(unused)timerDraft=null;
     if(filter.field===p.name)filter.field=name;
@@ -582,13 +763,12 @@ function managePlaces() {
   };
 }
 function openPlace(e) {
-  const node=e.target.closest?.('[data-place],[data-pad],[data-zoom]');
+  const node=e.target.closest?.('[data-place],[data-pad],[data-zoom],[data-whole]');
   if(!node||(e.type==='keydown'&&!['Enter',' '].includes(e.key)))return;
   e.preventDefault();
-  if('zoom' in node.dataset){
-    $('.zoom-map').scrollIntoView({block:'center',behavior:'smooth'});
-    if(e.type==='keydown')$('.zoom-map [data-place]').focus({preventScroll:true});
-    return;
+  if('zoom' in node.dataset||'whole' in node.dataset){
+    const near='zoom' in node.dataset, byKey=e.type==='keydown'||!e.detail;
+    return glideMap(near?mapBase.houses:null,()=>{if(byKey)$(near?'.map-view .glass':'.map-view [data-place]')?.focus({preventScroll:true})});
   }
   const place=places[+(node.dataset.place??node.dataset.pad)];
   if(place)placeSheet(place);

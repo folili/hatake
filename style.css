@@ -637,12 +637,23 @@ nav {gap:clamp(12px,1.65vw,26px)}
 .map-home text { pointer-events:all; }
 .map-zoom { cursor:pointer; outline:none; -webkit-tap-highlight-color:transparent; }
 .map-zoom text { pointer-events:all; }
-.map-zoom .frame { fill:#fff; fill-opacity:.55; stroke:#38705a; stroke-width:1.5; stroke-dasharray:4 3; }
+.map-zoom .frame { fill:#fff; fill-opacity:.55; stroke:none; }
 .map-zoom .tiny { stroke-width:1; }
-.map-zoom.today .frame { stroke:#c9540c; stroke-width:2.5; stroke-dasharray:none; }
+.map-zoom.today .frame { stroke:#c9540c; stroke-width:2.5; }
 .map-zoom.finished .map-mark circle { fill:#38865b; }
-.map-zoom:focus-visible .frame { stroke:#147355; stroke-width:4; stroke-dasharray:none; }
-.zoom-map .beside { stroke:#fff; stroke-width:2; opacity:.45; }
+.map-zoom:focus-visible .frame { stroke:#147355; stroke-width:4; }
+.map-zoom.loose .frame { fill-opacity:1; stroke:#86aebb; stroke-dasharray:none; }
+.map-view { position:relative; touch-action:pan-y; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+.map-panel.zoomed .map-view { touch-action:none; cursor:grab; }
+.map-whole { min-height:42px; padding:0 14px; font-size:15px; }
+.map-panel:not(.zoomed) .map-whole,.map-panel.zoomed .panel-top .link { display:none; }
+.map-panel h2 { white-space:nowrap; }
+/* 狭い画面では、拡大中は「全体に戻す」を優先し、見出しの件数を休む。 */
+@media(max-width:380px) { .map-panel.zoomed h2 small { display:none; } }
+.map-hint { display:none; margin-top:10px; font-size:14px; line-height:1.6; color:var(--dim); }
+@media (pointer:coarse) { .map-hint { display:block; } }
+.field-map .map-detail { font-size:12px; font-weight:600; stroke-width:3px; }
+.map-field.close { opacity:1; }
 .crate { fill:none; stroke:#7b5a35; stroke-width:1.9; stroke-linejoin:round; }
 .zoom-title { margin:14px 2px 8px; font-size:16px; }
 .far-maps { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
@@ -710,3 +721,91 @@ a.setting { display:flex; align-items:center; color:inherit; text-decoration:non
   .logo { font-size:16px; gap:3px; }
   .logo img { width:26px; height:26px; }
 }
+
+/* 写真 */
+.shots { display:grid; grid-template-columns:repeat(auto-fill,minmax(84px,1fr)); gap:8px; }
+.shot-tile { position:relative; aspect-ratio:1; border-radius:11px; overflow:hidden; background:#e6ebe2; }
+.shot-tile .shot { width:100%; height:100%; object-fit:cover; }
+.shot.lost { font-size:12px; font-weight:500; color:var(--dim); white-space:normal; }
+.shot-tile.waiting { background:linear-gradient(100deg,#e6ebe2 35%,#f6f8f3 50%,#e6ebe2 65%) 0 0/300% 100%; animation:waiting 1.3s linear infinite; }
+@keyframes waiting { from { background-position:100% 0; } to { background-position:0 0; } }
+.row-shots { grid-template-columns:repeat(auto-fill,minmax(76px,1fr)); padding:0 0 15px 69px; margin-top:-4px; }
+.row-shots+.recent-row { border-top:1px solid var(--line); }
+.recent-row>.shot { width:46px; height:46px; border-radius:9px; object-fit:cover; background:#e6ebe2; }
+.photo-field .shots { margin:7px 0 10px; }
+.shot-buttons { display:flex; gap:9px; margin-top:7px; }
+.shot-buttons .outline { flex:1; min-height:52px; font-size:16px; gap:8px; }
+.shot-buttons [data-take=camera] { flex:1.35; background:#eaf5e9; border-color:#7fb08a; }
+.place-photos h3,.machine-part h3 { margin:0 0 8px; font-size:16px; }
+.place-photos small { display:block; margin-top:7px; }
+#viewer { width:100vw; height:100vh; height:100dvh; max-width:none; max-height:none; margin:0; border-radius:0; background:#0e1712; color:#fff; overflow:hidden; }
+#viewer[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto; }
+#viewer::backdrop { background:#0e1712; }
+.viewer-top { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:calc(env(safe-area-inset-top) + 8px) 10px 8px 18px; }
+.viewer-top p { font-size:17px; font-weight:650; overflow-wrap:anywhere; }
+.viewer-top small { margin-left:12px; color:#b9c8be; }
+.viewer-top .icon-btn { flex:none; min-width:48px; min-height:48px; background:#ffffff1f; }
+.viewer-photo { display:grid; place-items:center; min-height:0; touch-action:pan-y pinch-zoom; }
+.viewer-photo img { width:100%; height:100%; min-height:0; object-fit:contain; }
+.viewer-foot { display:flex; justify-content:center; gap:12px; min-height:70px; padding:9px 14px calc(env(safe-area-inset-bottom) + 11px); }
+.viewer-foot button { min-height:50px; padding:0 18px; border-radius:12px; background:#ffffff1f; font-size:17px; }
+#viewer button:focus-visible { outline-color:#fff; }
+
+/* 農機具 */
+.machine-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(164px,1fr)); gap:9px; }
+.machine-panel .machine-grid { padding:2px 0 14px; }
+.machine-panel.all { margin-bottom:22px; }
+.machine-panel.all .machine-grid { padding:18px 0 13px; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); }
+.machine-panel .panel-top { border-bottom:0; min-height:62px; }
+.machine-card { justify-content:flex-start; gap:10px; min-height:70px; padding:8px 11px 8px 9px; text-align:left; border:1px solid #e0e6dd; border-radius:13px; background:#fafbf8; }
+.machine-card .crop-img { width:48px; height:48px; }
+.machine-card span { display:grid; gap:1px; min-width:0; }
+.machine-card b { font-size:16px; color:var(--text); overflow-wrap:anywhere; }
+.machine-card small { font-size:13px; line-height:1.4; overflow-wrap:anywhere; }
+.machine-card.near { border-color:#e3a87f; background:#fff6ee; }
+.machine-card.near small,.due-row.near small { color:#a9470d; font-weight:650; }
+#machine-note { flex-wrap:nowrap; padding:9px 10px 9px 15px; }
+#machine-note .outline { flex:none; }
+#machine-note b,.nowrap { white-space:nowrap; }
+#machine-note svg { display:inline-block; vertical-align:-4px; margin-right:6px; }
+.back-link { margin:-6px 0 2px -5px; }
+.due-row .crop-img { width:42px; height:42px; }
+.due-row small { flex:none; max-width:46%; text-align:right; }
+.machine-csv { margin:-6px 0 22px; min-height:44px; font-size:15px; }
+.machine-head { display:flex; align-items:center; gap:14px; }
+.machine-head .crop-img { width:78px; height:78px; }
+.machine-head p { font-size:16px; line-height:1.6; }
+.options .machine-memo { white-space:pre-wrap; padding:11px 14px; border-radius:11px; background:#f4f8f1; line-height:1.65; }
+.machine-part .full { padding:12px 0; }
+.machine-part .row-shots { padding-left:0; }
+.setting>span { white-space:nowrap; }
+.setting small b { white-space:nowrap; color:var(--ink); font-size:17px; }
+.machine-works { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.machine-works button { word-break:keep-all; overflow-wrap:anywhere; }
+.date-chips { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px; margin-top:9px; }
+.date-chips button { min-height:44px; padding:0 8px; border:1px solid #dbe2da; border-radius:10px; background:#fff; font-size:15px; white-space:nowrap; }
+.next-due { padding:13px 14px; border-radius:13px; background:#f4f8f1; }
+.next-due legend { float:left; width:100%; margin-bottom:8px; }
+.next-due .editor-row { clear:both; }
+#due-note { margin-top:9px; font-size:15px; line-height:1.6; color:#7a4b12; }
+#due-note:empty { display:none; }
+#machine-form .crop-choice span { min-height:78px; font-size:14px; }
+@media(max-width:780px) {
+  .home>.machine-panel { order:7; margin-top:16px; }
+}
+@media(max-width:610px) {
+  .machine-grid,.machine-panel.all .machine-grid { grid-template-columns:repeat(auto-fill,minmax(148px,1fr)); }
+  .machine-card { padding:7px 8px; gap:8px; }
+  .machine-card .crop-img { width:42px; height:42px; }
+  .machine-works { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .row-shots { padding-left:47px; }
+}
+@media(max-width:380px) {
+  .machine-grid,.machine-panel.all .machine-grid { grid-template-columns:repeat(auto-fill,minmax(126px,1fr)); }
+  .machine-card .crop-img { width:36px; height:36px; }
+  #machine-form .crop-choice span { font-size:12px; }
+  .machine-works button { font-size:13.5px; padding:0 2px; letter-spacing:-.02em; }
+  .date-chips { grid-template-columns:1fr 1fr; }
+  .shot-buttons .outline { padding:0 6px; font-size:15px; gap:5px; }
+}
+@media(prefers-reduced-motion:reduce) { .shot-tile.waiting { animation:none; } }
