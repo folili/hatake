@@ -909,3 +909,52 @@ dialog.fresh .sheet-title h2 { color:var(--leaf); gap:7px; }
   .record-links .outline { padding:0 9px; }
 }
 @media(prefers-reduced-motion:reduce) { .work-tiles button { transition:none; } }
+
+/* 冷蔵庫 */
+.fridge-panel .fridge-card { width:100%; margin-bottom:14px; }
+.fridge-card>span { flex:1; }
+.fridge-card b { font-size:23px; line-height:1.3; }
+.fridge-card b span { display:inline; }
+.fridge-card small { font-size:14.5px; }
+.fridge-card>svg { flex:none; color:#89958b; }
+.fridge-panel.map-empty { padding-bottom:15px; }
+.sums+.fridge-panel { margin-top:18px; }
+.fridge-head { display:flex; align-items:center; gap:16px; }
+.fridge-head .crop-img { width:84px; height:84px; flex:none; }
+.options .fridge-head p { font-size:15.5px; line-height:1.55; }
+.fridge-head strong { display:block; font-size:38px; line-height:1.2; color:var(--ink); }
+.fridge-head strong small { font-size:20px; font-weight:650; color:inherit; }
+.options .fridge-short { padding:10px 13px; border-radius:11px; background:#fff3e6; color:#8c3e0c; font-size:15px; line-height:1.65; }
+.fridge-sheet .work-tiles span { word-break:keep-all; }
+#record-stock .setting span { flex:1; display:grid; gap:2px; white-space:normal; }
+#record-stock .setting small { margin:0; }
+.fridge-sheet .work-tiles { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.fridge-part .recent-row>img:first-child { width:42px; height:42px; }
+.fridge-part .record-body b span { color:inherit; font-size:inherit; font-weight:inherit; }
+.fridge-part h3 { margin:0 0 6px; font-size:16px; }
+.fridge-part dl { margin:0; }
+.fridge-part dl div { display:flex; justify-content:space-between; gap:14px; padding:8px 2px; border-bottom:1px solid var(--line); font-size:16px; }
+.fridge-part dd { margin:0; font-weight:650; color:var(--text); text-align:right; }
+.fridge-count { display:grid; grid-template-columns:62px minmax(0,1fr) 62px auto; align-items:center; gap:8px; margin-top:7px; }
+.fridge-count .outline { min-height:62px; padding:0; }
+.sheet-body .fridge-count input[name=qty] { min-height:62px; margin:0; text-align:center; font-size:30px; font-weight:700; }
+.sheet-body .fridge-count select { width:auto; min-height:62px; margin:0; }
+.fridge-count b { font-size:18px; }
+#record .quantity select { flex:none; width:auto; min-width:36%; }
+.options #fridge-after { min-height:28px; margin-top:10px; font-size:17px; line-height:1.6; }
+#fridge-after b { font-size:21px; color:var(--ink); }
+.options #fridge-after.warn { color:#a9470d; font-weight:650; }
+#record-stock:empty { display:none; }
+#record-stock { display:grid; gap:9px; }
+#record-stock .setting { width:100%; }
+.fridge-line { display:flex; align-items:center; gap:11px; padding:10px 11px 10px 13px; border:1px solid #cfe0e6; border-radius:14px; background:#f3f9fb; }
+.fridge-line>svg { flex:none; color:#3f86a3; }
+.options .fridge-line p { flex:1; font-size:16px; line-height:1.55; color:var(--text); }
+@media(max-width:780px) {
+  .home>.fridge-panel { order:7; margin-top:16px; }
+}
+@media(max-width:380px) {
+  .fridge-count { grid-template-columns:50px minmax(0,1fr) 50px auto; gap:6px; }
+  .fridge-head .crop-img { width:64px; height:64px; }
+  .fridge-head strong { font-size:32px; }
+}

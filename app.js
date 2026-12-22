@@ -104,6 +104,7 @@ const icons = {
   picture:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="m3.5 18 5.5-5 3.5 3 3.5-4 5 5"/>',
   wrench:'<path d="M20.5 6.5 17 10l-3-3 3.5-3.5a5.5 5.5 0 0 0-7.2 7L3.5 17.3a2.25 2.25 0 0 0 3.2 3.2l6.8-6.8a5.5 5.5 0 0 0 7-7.2Z"/>',
   gauge:'<path d="M4.5 18.5a9.5 9.5 0 1 1 15 0M12 14l4-5"/><circle cx="12" cy="14.5" r="1.6"/>',
+  snow:'<path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9.5 3.5 12 6l2.5-2.5m-5 17L12 18l2.5 2.5M3 10.5l3.4-1L5.5 6m13 12-.9-3.5 3.4-1m-18 0 3.4 1-.9 3.5m13-12-.9 3.5 3.4 1"/>',
   grass:'<path d="M12 20V8m0 12c0-6-2-9-6-11m6 11c0-6 2-9 6-11M3 20.5h18"/>'
 };
 const $ = s => document.querySelector(s);
@@ -310,18 +311,20 @@ function samples() {
     [-2,'carrot','収穫','東の畑',true,'','48','kg'],
     [-3,'onion','薬剤散布','南の畑',true,'','','kg',{name:'薬剤A（見本）',rate:'1000倍',amount:'100L'}],
     [-4,'kiwi','収穫','果樹園',true,'','24','kg'],
+    [-4,'kiwi','貯蔵','果樹園',true,'','','kg',undefined,{dir:'in',qty:'20',unit:'コンテナ',at:1}],
     [-5,'negi','追肥','北の畑',true,'','','kg',{name:'肥料A（見本）',rate:'',amount:'20kg'}],
     [-6,'rice','田起こし','田んぼ',true,''],
     [1,'carrot','出荷','東の畑',false,'出荷伝票を用意'],
     [2,'negi','収穫','北の畑',false,''],
     [4,'onion','見回り','南の畑',false,'']
-  ].map(([offset,crop,work,field,done,note,qty='',unit='kg',supply],i) =>
-    ({id:identifier(),date:addDays(t,offset),crop,work,field,done,note,qty,unit,updated:Date.now()-i,...(supply?{supply}:{})}));
+  ].map(([offset,crop,work,field,done,note,qty='',unit='kg',supply,stock],i) =>
+    ({id:identifier(),date:addDays(t,offset),crop,work,field,done,note,qty,unit,updated:Date.now()-i,...(supply?{supply}:{}),...(stock?{stock}:{})}));
 }
 // 一度も触っていない見本は、開いた日の日付で作り直す。触った見本はそのまま残す。
 function agedSamples(rows) {
   const times=rows.map(r=>r.updated), newest=Math.max(...times);
-  return rows.length===samples().length&&newest-Math.min(...times)<1000&&dateKey(new Date(newest))!==today();
+  // 冷蔵庫の無かった前の版の見本は15件。
+  return [15,samples().length].includes(rows.length)&&newest-Math.min(...times)<1000&&dateKey(new Date(newest))!==today();
 }
 function validated(rows,keys=cropKeys) {
   const ids = new Set();
@@ -339,7 +342,7 @@ function validated(rows,keys=cropKeys) {
     if(r.packing && (work!=='箱詰め'||qty||!done))throw Error();
     if(r.supply && !Object.hasOwn(supplyWorks,work))throw Error();
     return {id,crop,work,field,note,date,done,qty,unit,updated,...(r.packing?{packing:checkPacking(r.packing)}:{}),
-      ...(r.supply?{supply:checkSupply(r.supply)}:{}),...checkPhotos(r.photos??[])};
+      ...(r.supply?{supply:checkSupply(r.supply)}:{}),...(r.stock?{stock:checkStock(r.stock,work)}:{}),...checkPhotos(r.photos??[])};
   });
 }
 function loadData() {
@@ -469,7 +472,7 @@ const taskRow=r=>`<div class="task-row ${r.done?'done':''}">
     <button type="button" class="check" data-check="${r.id}" ${r.packing?'':`role="checkbox" aria-checked="${r.done}"`} aria-label="${esc(crops[r.crop].name+'の'+r.work+' '+r.field+(r.packing?' 記録を編集':''))}">
       <span>${r.done?icon('check',18):''}</span></button>
     <button class="row-detail" data-edit="${r.id}">
-      ${badge(r.crop)}<b class="work">${esc(r.work)}${r.qty?' '+amount(r):''}${r.packing?' '+fmt(packingTotals(r.packing).boxes)+'箱':''}</b>
+      ${badge(r.crop)}<b class="work">${esc(r.work)}${r.qty||r.stock?.qty?` <span class="nowrap">${r.qty?amount(r):stockQty(r.stock)}</span>`:''}${r.packing?' '+fmt(packingTotals(r.packing).boxes)+'箱':''}</b>
       <span class="location">${r.date<today()&&!r.done&&page==='home'?`<small>${shortDate(r.date)}から繰越</small>`:''}${r.field?icon('pin',16)+esc(r.field):''}</span>${icon('right',18)}
     </button></div>`;
 function taskList(date,home=false) {
@@ -486,7 +489,7 @@ function empty(title,hint) {
   return `<div class="empty">${icon('sprout',32)}<b>${title}</b><p>${hint}</p></div>`;
 }
 function recentRow(r,full=false) {
-  const details=r.packing?packingDescription(r.packing):[esc(r.field),amount(r),r.supply?esc(supplyText(r.supply)):''].filter(Boolean).join('　');
+  const details=r.packing?packingDescription(r.packing):[esc(r.field),amount(r),stockText(r),r.supply?esc(supplyText(r.supply)):''].filter(Boolean).join('　');
   return `<button class="recent-row ${full?'full':''}" data-edit="${r.id}">${pic(r.crop)}
     <span class="record-body"><b>${cropLabel(r.crop)}の${esc(r.work)}</b>${details?`<span>${details}</span>`:''}
     ${full&&r.packing?`<span class="memo">${esc([r.field,sizeList(r.packing)].filter(Boolean).join('　'))}</span><span>売上換算額 ${fmt(packingTotals(r.packing).revenue)}円</span>`:''}
@@ -549,7 +552,7 @@ function homeScreen() {
     <h2>${icon('pen',22)}作業を記録</h2>
     <button class="link" data-action="manage-crops">${icon('pen',17)}作物を選ぶ</button>
   </div>`;
-  if(!activeCrops.length)return head+needCrops()+machinePanel()+'</div>';
+  if(!activeCrops.length)return head+needCrops()+fridgePanel()+machinePanel()+'</div>';
   const {main,garden}=cropGroups(activeCrops), cards=garden.length?[...main,'garden']:main;
   return head+`<div class="crop-row" style="--columns:${cropColumns(cards.length)}" aria-label="作物を選んで記録">${cards.map(k=>{
     const last=records.find(r=>inCrop(r.crop,k));
@@ -557,7 +560,7 @@ function homeScreen() {
       <span><b>${k==='garden'?'家庭菜園':cropLabel(k)}</b><small>${last?`${relative(last.date)}　${k==='garden'?cropLabel(last.crop):esc(last.work)}`:k==='garden'?`${cropLabel(garden[0])}など${garden.length}種類`:'まだ記録なし'}</small></span>
       ${icon('plus',20)}</button>`;
   }).join('')}</div>
-  <div class="dashboard">${mapPanel()}<div class="stack">${taskList(t,true)}${nextPlans()}${machinePanel()}</div>
+  <div class="dashboard">${mapPanel()}<div class="stack">${taskList(t,true)}${nextPlans()}${fridgePanel()}${machinePanel()}</div>
     <section class="panel recent">
       <div class="panel-top"><h2>${icon('history',25)}最近の記録</h2>
       <button class="link" data-page="journal">すべて見る ${icon('right',17)}</button></div>
@@ -594,7 +597,7 @@ function journalScreen() {
 function filteredLogs() {
   const needle=filter.text.trim().toLowerCase();
   return logs().filter(r=>inCrop(r.crop,filter.crop)&&(!filter.field||r.field===filter.field)&&r.date.startsWith(filter.month)&&
-    [r.work,r.field,r.note,crops[r.crop].name,r.packing?sizeList(r.packing):'',r.supply?supplyText(r.supply):''].some(s=>s.toLowerCase().includes(needle)));
+    [r.work,r.field,r.note,crops[r.crop].name,r.packing?sizeList(r.packing):'',r.supply?supplyText(r.supply):'',stockText(r)].some(s=>s.toLowerCase().includes(needle)));
 }
 function journalResults() {
   const list=filteredLogs();
@@ -666,6 +669,7 @@ function totalsScreen() {
     <div class="sum-row headings"><span>作物</span><span>収穫量</span><span>出荷量</span></div>
     ${shown.filter(k=>!garden.includes(k)).map(sumRow).join('')}${garden.length?`<h3 class="garden-head">家庭菜園</h3>${garden.map(sumRow).join('')}`:''}
     </div>
+    ${fridgePanel(true)}
     ${packingSummary(logs().filter(r=>r.date.startsWith(period.slice(0,annual?4:7))))}
     <div class="panel"><div class="panel-top"><h2>${icon('book',23)}収穫・出荷の記録</h2><span>${rows.length}件</span></div>
     ${rows.map(r=>recentRow(r,true)).join('')||empty('この期間の記録はありません','作業に「収穫」「稲刈り」「出荷」を選ぶと、ここに集計されます。')}</div>`;
@@ -887,6 +891,7 @@ function settings() {
   sheet('設定とデータ管理',`<div class="sheet-body options">
     <button class="setting" data-action="manage-crops">${icon('sprout',22)}今の作物を選ぶ${icon('right')}</button>
     <button class="setting" data-action="places">${icon('pin',22)}畑の地図${icon('right')}</button>
+    ${activeCrops.includes(fridgeCrop)||fridgeState().list.length?`<button class="setting" data-fridge>${icon('snow',22)}冷蔵庫のキウイ${icon('right')}</button>`:''}
     <button class="setting" data-page="machines">${icon('wrench',22)}農機具${icon('right')}</button>
     <button class="setting" data-action="mode">${icon('sprout',22)}${isDemo()?'お試し中・自分の畑に切り替える':'お試しに切り替える'}${icon('right')}</button>
     <p>現在は${isDemo()?'お試し':'自分の畑'}のデータです。記録はこのブラウザ内に保存されます。機種変更やブラウザのデータを消す前にバックアップしてください。${last?`前のバックアップは${md(last)}です。`:''}</p>
@@ -969,11 +974,11 @@ function saveCsv(lines,filename) {
 }
 function csv(rows) {
   if(!rows.length) {notice('保存する記録がありません。');return}
-  const data=[['日付','作物','畑','作業','数量','単位','メモ','作業秒数','サイズ別内訳','売上換算額（円）','時給換算（円・売上ベース）','薬・肥料','倍率','使った量'],...rows.map(r=>{
+  const data=[['日付','作物','畑','作業','数量','単位','メモ','作業秒数','サイズ別内訳','売上換算額（円）','時給換算（円・売上ベース）','薬・肥料','倍率','使った量','冷蔵庫の出し入れ'],...rows.map(r=>{
     const p=r.packing, sums=p?packingTotals(p):null;
     return [r.date,crops[r.crop].name,r.field,r.work,sums?sums.boxes:r.qty,sums?'箱':r.qty?r.unit:'',r.note,
       p?p.seconds:'',p?sizeList(p):'',sums?sums.revenue:'',sums?Math.round(sums.rate):'',
-      r.supply?.name||'',r.supply?.rate||'',r.supply?.amount||''];
+      r.supply?.name||'',r.supply?.rate||'',r.supply?.amount||'',r.stock?.qty?`${{in:'入れた',out:'出した',count:'数え直し'}[r.stock.dir]} ${r.stock.qty} ${r.stock.unit}`:''];
   })];
   saveCsv(data,'作業日誌.csv');
 }

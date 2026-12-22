@@ -16,7 +16,8 @@ const workPictures={
   米の乾燥:'assets/dryer.svg',片づけ:'assets/cart.svg',頭しばり:'assets/tie.svg',種いも準備:'assets/seedpotato.svg',種もみ準備:'assets/bucket.svg',
   あぜ塗り:'assets/levee.svg',代かき:'assets/harrow.svg',田植え:'assets/planter.svg',水の見回り:'assets/paddy.svg',除草剤:'assets/bottle.svg',
   草刈り:'assets/mower.svg',中干し:'assets/crack.svg',落水:'assets/drain.svg',稲刈り:'assets/combine.svg',もみすり:'assets/huller.svg',
-  袋詰め:'assets/sack.svg',秋起こし:'assets/straw.svg'};
+  袋詰め:'assets/sack.svg',秋起こし:'assets/straw.svg',
+  キウイの貯蔵:'assets/fridge.svg',自家用:'assets/eat.svg',廃棄:'assets/discard.svg',冷蔵庫の点検:'assets/inspect.svg',数え直し:'assets/tally.svg'};
 const workPic=(w,crop)=>{const key=[crops[crop]?.name+'の'+w,w].find(k=>Object.hasOwn(workPictures,k));return key?`<img src="${workPictures[key]}" alt="">`:icon('pen',34)};
 // 地図の畑を押して記録したことがあれば、押し方の案内はもう出さない。
 const tapKey=()=>storageKey+'tap';
@@ -68,8 +69,8 @@ function workPace(crop) {
 function seasonWorks(crop,date,field,done=true) {
   const {tasks,year={},grow}=crops[crop], month=+date.slice(5,7), did=logs().filter(r=>r.crop===crop&&!r.packing);
   const nursery=fieldPlace(field)?.use==='nursery'?['育苗']:[], base=[...new Set([...nursery,...tasks])];
-  // 自分で名前を付けた作業も、前に使った物は絵の並びに出す。
-  const own=[...new Set(did.filter(r=>!base.includes(r.work)).map(r=>r.work))].slice(0,3), all=[...base,...own];
+  // 自分で名前を付けた作業も、前に使った物は絵の並びに出す（冷蔵庫の出し入れは、冷蔵庫の画面から）。
+  const own=[...new Set(did.filter(r=>!r.stock&&!base.includes(r.work)).map(r=>r.work))].slice(0,3), all=[...base,...own];
   // 月は一般的な時期。うちで同じ頃（前後1か月・前の年も）にした作業は、月が違っても先に並べる。
   const around=did.filter(r=>{const d=Math.abs(daysFrom(r.date,date))%365;return Math.min(d,365-d)<=31});
   const near=new Set([...nursery,...around.map(r=>r.work)]), habit=new Set(around.filter(r=>daysFrom(r.date,date)>300).map(r=>r.work));
@@ -376,6 +377,7 @@ function recordSheet(row,{fresh=false,before=null,from=null}={}) {
       <div class="record-links"><button type="button" class="outline" id="record-edit">${icon('pen',17)}内容を直す</button>${fresh?`<button type="button" class="outline" id="record-undo">${icon('history',17)}取り消す</button>`:
         `<button type="button" class="outline remove" data-remove="${id}">${icon('trash',17)}削除</button>`}</div>
       ${fresh&&done?grownNote(row):''}
+      <div id="record-stock">${fridgeLine(row)}</div>
       ${done||fresh?'':`<button type="button" class="primary tall" id="record-done">${icon('check',24)}終わった</button>
         ${row.date>t?`<button type="button" class="outline tall" id="record-today">今日やる</button>`:`<button type="button" class="outline tall" id="record-tomorrow">明日にする</button>`}`}
       ${kind?`<div class="record-part"><label for="record-qty">${kind}した量</label><div class="quantity"><input id="record-qty" name="qty" type="text" inputmode="decimal" value="${esc(row.qty)}" maxlength="12" placeholder="例　20.5" autocomplete="off">
@@ -395,7 +397,7 @@ function recordSheet(row,{fresh=false,before=null,from=null}={}) {
     <div class="sheet-foot">${fresh?`<button type="button" class="outline" id="record-more">${icon('plus',19)}${done?'続けて記録':'続けて追加'}</button>`:''}<button type="button" class="primary" data-action="close">閉じる</button></div></form>`,fresh?'fresh':'');
   const form=$('#record'), f=form.elements, startedIn=mode, now=()=>entries.find(r=>r.id===id);
   const label=()=>photoLabel(now()||row);
-  openRecord={id,form,dirty:false,timer:0,seen:snapshot};
+  openRecord={id,form,dirty:false,timer:0,seen:snapshot,stock:stockLinked(row)?row.stock:null};
   // 閉じたあとに届く「入力が変わった」は、もう保存してあるので受けない。
   const touched=()=>{if(openRecord?.form!==form)return;openRecord.dirty=true;clearTimeout(openRecord.timer);openRecord.timer=setTimeout(()=>saveRecord(false),500)};
   const typed=['qty','note','supply','rate','used'];
@@ -437,16 +439,18 @@ function recordSheet(row,{fresh=false,before=null,from=null}={}) {
     }
   });
   const go=(button,fn)=>{const b=$(button);if(b)b.onclick=()=>{if(!photosWaiting(form)&&now())fn(now())}};
-  go('#record-edit',r=>compose({row:r}));
+  go('#record-edit',r=>r.stock?fridgeForm(r.work,r):compose({row:r}));
   go('#record-done',finishPlan);
   go('#record-tomorrow',r=>movePlan(r,addDays(t,1),'明日の予定にしました'));
   go('#record-today',r=>movePlan(r,t,'今日の予定にしました'));
   go('#record-more',()=>{
+    if(now().stock)return fridgeSheet();
     const place=from?.place&&places.find(p=>p.name===from.place);
     if(place)placeSheet(place,from);
     else quickSheet(from||{done:row.done,date:row.date,crop:row.crop,field:row.field});
   });
   go('#record-again',r=>{
+    if(r.stock)return r.stock.dir==='check'?fridgeCheck():fridgeForm(r.work);
     const next={...r,id:identifier(),date:t,qty:'',note:'',updated:Date.now()};
     delete next.photos;
     if(save([...entries,next])){render();recordSheet(next,{fresh:true})}
@@ -468,11 +472,14 @@ function saveRecord(loud) {
   const f=o.form.elements, row=entries.find(r=>r.id===o.id);
   if(!row)return true;
   const qty=f.qty?readQty(f.qty.value):'', s=f.supply?readSupply(f.supply.value,f.rate.value,f.used.value):null, nameless=s&&!s.name&&!!(s.rate||s.amount);
-  const change={note:f.note.value.trim(),...(f.qty&&qty!==null?{qty,unit:f.unit.value}:{}),...(s&&!nameless?{supply:s.name?s:undefined}:{})};
+  const change={note:f.note.value.trim(),...(f.qty&&qty!==null?{qty,unit:f.unit.value}:{}),...(s&&!nameless?{supply:s.name?s:undefined}:{}),
+    // 単位まで変えたとき（3コンテナ → 12箱）は、冷蔵庫から出した数は元のまま。
+    ...(o.stock&&qty?{stock:{...o.stock,...(f.unit.value===o.stock.unit?{qty}:{})}}:{})};
   if(Object.entries(change).some(([k,v])=>JSON.stringify(row[k])!==JSON.stringify(v))&&!patchEntry(o.id,change))return false;
   o.problem=qty===null?'数量は保存していません':nameless?`${supplyWorks[row.work]}の名前が無いので、倍率と量は保存していません`:'';
   if(o.problem){if(loud)notice(qty===null?qtyHelp:`${supplyWorks[row.work]}の名前も入れてください。`);return false}
   o.dirty=false;
+  if(o.stock&&o.form.isConnected)$('#record-stock').innerHTML=fridgeLine(entries.find(r=>r.id===o.id));
   if(loud&&dialog.open)$('#dialog-error').hidden=true;
   return true;
 }
