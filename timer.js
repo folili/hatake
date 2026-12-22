@@ -7,7 +7,7 @@ let timerPrev=null;
 const longRun=6*3600*1000;
 const blankSize=()=>({size:'',boxes:'',price:''});
 const baseTimer=(crop=packCrops()[0])=>({
-  crop,field:usualField(crop),date:today(),note:'',phase:'idle',elapsedMs:0,started:0,
+  crop,field:'',date:today(),note:'',phase:'idle',elapsedMs:0,started:0,
   hours:'0',minutes:'0',seconds:'0',rows:lastSizes(crop),autoDate:today(),finishedAt:0
 });
 // 前の日に開いたままの画面で計り始めても、作業日は今日にする。自分で選んだ日付は変えない。
@@ -28,6 +28,8 @@ function readTimer(){
       !Array.isArray(d.rows)||!d.rows.length||!d.rows.every(r=>r&&['size','boxes','price'].every(k=>typeof r[k]==='string'))||
       !['hours','minutes','seconds','field','date','note'].every(k=>typeof d[k]==='string'))throw Error();
     if(!Number.isSafeInteger(d.finishedAt)||d.finishedAt<0)d.finishedAt=0;
+    // 箱詰めは畑を分けない。前の版が入れておいた畑は、まだ使っていなければ外す。
+    if(!timerInProgress(d))d.field='';
     timerDraft=d;
   }catch{timerError=true}
 }
@@ -97,7 +99,7 @@ function packingSummary(rows) {
     <span>時給換算（売上ベース）<b>${roundYen(sums.revenue*3600/sums.seconds)} 円</b></span></div>
     <div class="crop-rates">${byCrop.map(x=>`<div>${pic(x.k)}<span><b>${cropLabel(x.k)}</b><small>${duration(x.seconds)}　${[...x.sizes].map(([s,n])=>`${esc(s)} ${fmt(n)}箱`).join('・')}</small></span>
       <strong>${roundYen(x.rate)}<small> 円/時間</small></strong></div>`).join('')}</div>
-    ${packed.map(r=>recentRow(r)).join('')}</section>`;
+    ${packed.map(r=>recentRow([r])).join('')}</section>`;
 }
 function timerInProgress(t) {
   return t.phase!=='idle'||t.note||t.rows.some(r=>r.boxes||(!r.carried&&(r.size||r.price)))||
@@ -201,7 +203,7 @@ function timerScreen(){
         </div>
       </div>
     </div>
-    ${last.length&&!timerEdit?`<div class="panel"><div class="panel-top"><h2>${icon('history',22)}最近の箱詰め</h2><button class="link" data-page="totals">集計を見る ${icon('right',17)}</button></div>${last.map(r=>recentRow(r)).join('')}</div>`:''}`;
+    ${last.length&&!timerEdit?`<div class="panel"><div class="panel-top"><h2>${icon('history',22)}最近の箱詰め</h2><button class="link" data-page="totals">集計を見る ${icon('right',17)}</button></div>${last.map(r=>recentRow([r])).join('')}</div>`:''}`;
 }
 function tally(t) {
   const secs=secondsOf(t);
@@ -323,7 +325,7 @@ function timerInput(e){
   const t=timerEdit||timerDraft;
   const name=node.name;
   if(name==='timer-crop'){
-    if(t.field===usualField(t.crop))t.field=usualField(node.value);
+    if(t.field===usualField(t.crop))t.field='';
     if(!timerEdit&&mightReuse(t))t.rows=lastSizes(node.value);
     t.crop=node.value;
     drawTimer();return;

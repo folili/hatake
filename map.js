@@ -293,9 +293,9 @@ function furrow(ring) {
   return angle.toFixed(1);
 }
 const shortName=name=>esc([...name].length>8?[...name].slice(0,7).join('')+'…':name);
-const taskWords=tasks=>{const left=tasks.filter(r=>!r.done).length;return tasks.length?left?`今日の作業 残り${left}件`:'今日の作業は完了':'今日の予定なし'};
+const taskWords=tasks=>{const left=bundles(tasks.filter(r=>!r.done)).length;return tasks.length?left?`今日の作業 残り${left}件`:'今日の作業は完了':'今日の予定なし'};
 function taskMark(tasks,x,y) {
-  const left=tasks.filter(r=>!r.done).length;
+  const left=bundles(tasks.filter(r=>!r.done)).length;
   return tasks.length?`<g class="map-mark"><circle cx="${x}" cy="${y}" r="11.5"/>${left?`<text x="${x}" y="${(+y+5).toFixed(1)}">${left}</text>`:
     `<path transform="translate(${(x-7.5).toFixed(1)} ${(y-7.5).toFixed(1)}) scale(.62)" d="m4.5 12.5 5 5L20 6.5"/>`}</g>`:'';
 }
@@ -319,7 +319,7 @@ function homeShape({p,x,y},i) {
 function placeDetails(p,letters) {
   const next=placeTasks(p).find(r=>!r.done), r=next||placeLast(p), crop=placeCrop(p);
   return [p.use?usesOf(p)[p.use][0]:crop?crops[crop].name:'',
-    r?`${next?'今日':relative(r.date)} ${p.use==='garden'?crops[r.crop].name+'の':''}${r.work}`:''].filter(Boolean)
+    r?`${next?'今日':relative(r.date)} ${p.use==='garden'?crops[r.crop].name+'の':''}${workNames(mates(r))}`:''].filter(Boolean)
     .map(s=>esc([...s].length>letters?[...s].slice(0,letters-1).join('')+'…':s));
 }
 const detailText=(lines,x,y)=>lines.map((s,n)=>`<text class="map-detail" x="${x.toFixed(1)}" y="${(y+n*15).toFixed(1)}">${s}</text>`).join('');
@@ -560,9 +560,9 @@ function placeSheet(p,start=null) {
   const route=`https://www.google.com/maps/dir/?api=1&destination=${p.at.join('%2C')}`;
   sheet(`${esc(p.name)}${isDemo()?'<small>お試し</small>':''}`,`<div class="sheet-body options">
     ${stored.length?`<div class="machine-grid" role="group" aria-label="置いてある農機具">${stored.map(machineCard).join('')}</div>`:''}
-    ${tasks.length?`<div class="place-tasks">${tasks.map(taskRow).join('')}</div>`:''}
+    ${tasks.length?`<div class="place-tasks">${bundles(tasks).map(([r])=>taskRow(mates(r))).join('')}</div>`:''}
     ${working?`<div class="quick" id="quick"></div>`:''}
-    ${field?`${last?`<p>前回は${relative(last.date)}、${cropLabel(last.crop)}の${esc(last.work)}${last.qty?`（${amount(last)}）`:''}です。${last.note?`<br>メモ：${esc(last.note)}`:''}</p>`:''}
+    ${field?`${last?`<p>前回は${relative(last.date)}、${cropLabel(last.crop)}の${esc(workNames(mates(last)))}${last.qty?`（${amount(last)}）`:''}です。${last.note?`<br>メモ：${esc(last.note)}`:''}</p>`:''}
     ${shots.length?`<div class="place-photos"><h3>${p.house?'このハウス':'この畑'}の写真</h3><div class="shots">${shotButtons(shots.slice(0,12),'data-place-shot')}</div>${shots.length>12?`<small>ほか${shots.length-12}枚は、写真を開いて「次」で見られます。</small>`:''}</div>`:''}
     ${working?'':`<button class="setting" id="place-log">${icon('check',22)}ここでの作業を記録${icon('right')}</button>`}
     <button class="setting" id="place-journal">${icon('book',22)}${p.house?'このハウス':'この畑'}の日誌${icon('right')}</button>`:''}

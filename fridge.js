@@ -7,9 +7,21 @@ const fridgeCrop='kiwi';
 const fridgeWorks={
   出荷:{dir:'out',label:'出荷した',title:'冷蔵庫から出荷した'}, 追熟:{dir:'out',label:'追熟に<wbr>出した',title:'冷蔵庫から追熟に出した'},
   自家用:{dir:'out',label:'食べた・<wbr>あげた',title:'家で食べた・あげた'}, 廃棄:{dir:'out',label:'傷んで<wbr>捨てた',title:'傷んで捨てた'},
-  冷蔵庫の点検:{dir:'check',label:'点検した',title:'冷蔵庫の点検'}, 貯蔵:{dir:'in',label:'入れた',title:'冷蔵庫に入れた'}, 数え直し:{dir:'count',label:'数え直した',title:'いまの数に直す'}
+  冷蔵庫の点検:{dir:'check',label:'点検した',title:'冷蔵庫の点検'}, 貯蔵:{dir:'in',label:'前から入っていた',title:'いま入っている数'}, 数え直し:{dir:'count',label:'数え直した',title:'いまの数に直す'}
 };
 const milli=n=>Math.round(Number(n)*1000);
+// キウイは、とったらそのまま冷蔵庫に入れる（12-23 本人）。だから収穫の数が、そのまま入れた数になる。
+// stored＝収穫を記録した時刻。同じ日に数え直したときの順番に使う。これの無い前の版の収穫は、「入れた」と二重にならないように数えない。
+const keepsHarvest=r=>r.done&&r.crop===fridgeCrop&&r.work==='収穫';
+const stockOf=r=>r.stock||(keepsHarvest(r)&&r.stored&&r.qty?{dir:'in',qty:r.qty,unit:r.unit,at:r.stored}:null);
+function storeHarvest(rows) {
+  const old=new Map(entries.map(r=>[r.id,r]));
+  return rows.map(r=>{
+    if(!keepsHarvest(r)||r.stored)return r;
+    const was=old.get(r.id), stored=was&&keepsHarvest(was)?was.stored:Date.now();
+    return stored?{...r,stored}:r;
+  });
+}
 const stockAmounts=list=>list.map(([unit,n])=>`${fmt(n/1000)} ${unit}`).join('・');
 const stockQty=s=>`${fmt(s.qty)} ${s.unit}`;
 // 出荷した量と、冷蔵庫から出した数が同じ間は、片方を直したらもう片方もそろえる。
@@ -22,10 +34,10 @@ function checkStock(s,work) {
 }
 // 入れた・出した・数え直したを日付の順にたどって、いまの残りを出す。
 function fridgeState(rows=logs()) {
-  const list=rows.filter(r=>r.done&&r.stock&&r.crop===fridgeCrop).sort((a,b)=>a.date.localeCompare(b.date)||a.stock.at-b.stock.at), left=new Map();
+  const list=rows.filter(r=>r.done&&r.crop===fridgeCrop&&stockOf(r)).sort((a,b)=>a.date.localeCompare(b.date)||stockOf(a).at-stockOf(b).at), left=new Map();
   let moved=new Map(), since='', checked='';
   for(const r of list) {
-    const {dir,qty,unit}=r.stock, n=milli(qty), old=left.get(unit)||0;
+    const {dir,qty,unit}=stockOf(r), n=milli(qty), old=left.get(unit)||0;
     if(dir==='check'){checked=r.date;continue}
     // 空になってから入れた分は、そこから新しく数える。
     if(dir!=='out'&&![...left.values()].some(n=>n>0)){since=r.date;moved=new Map();checked=''}
@@ -63,22 +75,24 @@ const shortNote=s=>s.short.length?`<p class="fridge-short">記録の上では、
 
 // ---- 冷蔵庫を開いたとき
 const fridgeRow=r=>`<button type="button" class="recent-row" data-edit="${r.id}">${workPic(r.work,r.crop)}
-  <span class="record-body"><b>${fridgeWorks[r.work].label}${r.stock.qty?`　<span class="nowrap">${stockQty(r.stock)}</span>`:''}</b>${r.field||r.note?`<span>${esc([r.field,r.note].filter(Boolean).join('　'))}</span>`:''}</span>
+  <span class="record-body"><b>${fridgeWorks[r.work]?.label||'収穫した'}${stockOf(r).qty?`　<span class="nowrap">${stockQty(stockOf(r))}</span>`:''}</b>${r.field||r.note?`<span>${esc([r.field,r.note].filter(Boolean).join('　'))}</span>`:''}</span>
   ${r.photos?photoImg(r.photos[0],'写真あり'):''}<time datetime="${r.date}">${relative(r.date)}</time>${icon('right',18)}</button>`;
 function fridgeSheet(all=false) {
   const s=fridgeState(), rows=[...s.list].reverse(), shown=all?rows:rows.slice(0,6), some=s.left.length>0;
-  const works=Object.keys(fridgeWorks).filter(w=>w!=='数え直し'&&(some||w==='貯蔵'));
+  // 入れるのは収穫の記録から。ここには、出す・確かめる作業だけを並べる。
+  const works=some?Object.keys(fridgeWorks).filter(w=>!['貯蔵','数え直し'].includes(w)):[];
   const facts=[s.since&&some?fridgeAge(s):'',some?s.checked?checkedText(s):'点検の記録はまだなし':''].filter(Boolean);
   sheet(`冷蔵庫${demoMark()}`,`<div class="sheet-body options fridge-sheet">
     <div class="fridge-head">${pic(fridgeCrop)}<div><p>キウイの残り</p>${some?s.left.map(([u,n])=>`<strong>${fmt(n/1000)} <small>${u}</small></strong>`).join(''):`<strong>${s.list.length?'空':'まだ数が入っていません'}</strong>`}
       ${facts.map(f=>`<p>${f}</p>`).join('')}</div></div>
     ${shortNote(s)}
-    <fieldset><legend>したことを押すと、記録できます</legend><div class="work-tiles">${works.map(w=>
-      `<button type="button" data-fridge="${w}">${workPic(w,fridgeCrop)}<span>${fridgeWorks[w].label}</span></button>`).join('')}</div></fieldset>
+    ${some?`<fieldset><legend>したことを押すと、記録できます</legend><div class="work-tiles">${works.map(w=>
+      `<button type="button" data-fridge="${w}">${workPic(w,fridgeCrop)}<span>${fridgeWorks[w].label}</span></button>`).join('')}</div></fieldset>`:
+      `<p>収穫した数を記録すると、ここに足されます。</p>${s.list.length?'':`<button type="button" class="primary tall" data-fridge="貯蔵">いま入っている数を入れる</button>`}`}
     ${s.list.length?`<button type="button" class="setting" data-fridge="数え直し">${icon('list',22)}残りを数え直す${icon('right')}</button>`:''}
     ${s.moved.size?`<div class="fridge-part"><h3>${md(s.since)}からの合計</h3><dl>${[...s.moved].map(([w,sum])=>{
       const list=[...sum].filter(([,n])=>n), sign=w==='数え直し'?n=>n>0?'+':'−':()=>'';
-      return list.length?`<div><dt>${w==='貯蔵'?'入れた':w==='数え直し'?'数え直しの差':esc(w)}</dt><dd>${list.map(([u,n])=>`${sign(n)}${fmt(Math.abs(n)/1000)} ${u}`).join('・')}</dd></div>`:'';
+      return list.length?`<div><dt>${w==='貯蔵'?'前から':w==='数え直し'?'数え直しの差':esc(w)}</dt><dd>${list.map(([u,n])=>`${sign(n)}${fmt(Math.abs(n)/1000)} ${u}`).join('・')}</dd></div>`:'';
     }).join('')}</dl></div>`:''}
     ${rows.length?`<div class="fridge-part"><h3>出し入れの記録</h3>${shown.map(fridgeRow).join('')}
       ${rows.length>shown.length?`<button type="button" class="link center" data-fridge data-all>ほか${rows.length-shown.length}件を見る</button>`:''}</div>`:''}
@@ -93,27 +107,23 @@ function fridgeSave(made,row) {
   if(page==='totals')period=next.date;
   if(page==='journal'&&!row){filter=emptyFilters();remember()}
   render();
-  recordSheet(next,{fresh:!row,before:plan});
+  recordSheet(next,{fresh:!row,undo:row?undefined:new Map([[next.id,plan]])});
 }
 const fridgeEntry=(work,date,stock,more={})=>({id:identifier(),crop:fridgeCrop,field:'',date,work,done:true,qty:'',unit:'kg',note:'',updated:Date.now(),stock,...more});
 // 点検は、押しただけで記録する。気づいたことと写真は、そのあとの画面で足す。
-const fridgeCheck=()=>fridgeSave(fridgeEntry('冷蔵庫の点検',today(),{dir:'check',qty:'',unit:fridgeState().list.at(-1)?.stock.unit||'コンテナ',at:Date.now()}));
+const fridgeCheck=()=>fridgeSave(fridgeEntry('冷蔵庫の点検',today(),{dir:'check',qty:'',unit:fridgeState().list.map(stockOf).at(-1)?.unit||'コンテナ',at:Date.now()}));
 
 // ---- 数を入れる画面。row＝もう書いてある記録に数を付ける・直すとき。
 function fridgeForm(work,row=null) {
-  const {dir,title}=fridgeWorks[work], s=fridgeState(logs().filter(r=>r.id!==row?.id)), old=row?.stock, last=s.list.at(-1)?.stock.unit;
+  const {dir,title}=fridgeWorks[work], s=fridgeState(logs().filter(r=>r.id!==row?.id)), old=row?.stock, last=s.list.map(stockOf).at(-1)?.unit;
   // 出すときは、いま入っている単位だけから選ぶ。
   const choices=dir==='out'?[...new Set([...(old?[old.unit]:[]),...s.left.map(([u])=>u)])]:units;
   if(!choices.length)return fridgeSheet();
   const unit=old?.unit||[row?.qty?row.unit:'',last,'コンテナ'].find(u=>choices.includes(u))||choices[0], have=u=>s.left.find(([k])=>k===u)?.[1]||0;
-  const first=dir==='in'&&!s.list.length, start=old?.qty||(row?.qty&&row.unit===unit?row.qty:'');
-  const used=dir==='out'?lately([...s.list].reverse().filter(r=>r.stock.dir==='out'),r=>stockQty(r.stock),3).map(r=>r.stock):[];
-  let field=row?.field||'';
-  const near=dir==='in'?quickFields({crop:fridgeCrop,field}).near:[];
-  const chip=(n,label=esc(n))=>`<button type="button" data-from="${esc(n)}" aria-pressed="${plain(n)===plain(field)}">${label}</button>`;
+  const start=old?.qty||(row?.qty&&row.unit===unit?row.qty:'');
+  const used=dir==='out'?lately([...s.list].reverse().filter(r=>stockOf(r).dir==='out'),r=>stockQty(r.stock),3).map(r=>r.stock):[];
   sheet(`${title}${demoMark()}`,`<form id="fridge-form"><div class="sheet-body options">
-    ${first?'<p>前に入れた分は、入れた日を選んでください。もう出した分があれば、いま入っている数だけで大丈夫です。</p>':''}
-    ${dir==='check'?'':`<div class="record-part"><label for="fridge-qty">${dir==='count'?'いま入っている数':dir==='in'?'入れた数':'出した数'}</label>
+    ${dir==='check'?'':`<div class="record-part"><label for="fridge-qty">${dir==='out'?'出した数':'いま入っている数'}</label>
       <div class="fridge-count"><button type="button" class="outline" data-add="-1" aria-label="1つ減らす">${icon('minus',26)}</button>
         <input id="fridge-qty" name="qty" type="text" inputmode="decimal" maxlength="12" value="${esc(start)}" placeholder="0" autocomplete="off">
         <button type="button" class="outline" data-add="1" aria-label="1つ増やす">${icon('plus',26)}</button>
@@ -121,8 +131,7 @@ function fridgeForm(work,row=null) {
       ${dir==='out'?`<div class="chips" role="group" aria-label="数を選ぶ">${used.map(x=>`<button type="button" data-set="${x.qty}" data-unit="${x.unit}">${stockQty(x)}</button>`).join('')}
         ${s.left.map(([u,n])=>`<button type="button" data-set="${n/1000}" data-unit="${u}">全部（${fmt(n/1000)} ${u}）</button>`).join('')}</div>`:''}
       <p id="fridge-after" role="status"></p></div>`}
-    <label>${dir==='in'?'入れた日':'日付'}<input type="date" name="date" min="1900-01-01" max="${today()}" value="${row?.date||today()}" required></label>
-    ${near.length?`<div class="record-part"><h3>とった畑</h3><div class="chips" id="fridge-from" role="group" aria-label="とった畑">${near.map(n=>chip(n)).join('')}${chip('','決めない')}</div></div>`:''}
+    <label>${dir==='in'?'収穫した日':'日付'}<input type="date" name="date" min="1900-01-01" max="${today()}" value="${row?.date||today()}" required></label>
     ${old&&crops[fridgeCrop].tasks.includes(work)?`<button type="button" class="link center" id="fridge-unlink">冷蔵庫の数には入れない</button>`:''}
     </div><div class="sheet-foot"><button type="button" data-action="close" class="outline">キャンセル</button><button type="submit" class="primary">${icon('check',21)}${row?'保存':'記録する'}</button></div></form>`);
   const form=$('#fridge-form'), f=form.elements;
@@ -142,7 +151,6 @@ function fridgeForm(work,row=null) {
     const b=e.target.closest('button'), d=b?.dataset;
     if(d?.add){f.qty.value=String(Math.max(0,milli(read()||0)+1000*d.add)/1000||(dir==='count'?0:''));preview()}
     if(d?.set){f.unit.value=d.unit;f.qty.value=d.set;preview()}
-    if(d&&'from' in d){field=d.from;form.querySelectorAll('[data-from]').forEach(x=>x.setAttribute('aria-pressed',x===b))}
     if(b?.id==='fridge-unlink'){const {stock,...rest}=row;fridgeSave({...rest,updated:Date.now()},row)}
   });
   form.addEventListener('submit',e=>{
@@ -158,13 +166,17 @@ function fridgeForm(work,row=null) {
     const unit=f.unit?.value||old.unit, stock={dir,qty,unit,at:old?.at||Date.now()};
     // 出荷は「収穫・出荷」の集計にも入れる。箱数などを別に書いてあれば、そちらは変えない。
     const shipped=work==='出荷'&&(!row?.qty||stockLinked(row))?{qty,unit}:{};
-    fridgeSave(row?{...row,date,stock,updated:Date.now(),...(dir==='in'?{field}:{}),...shipped}:fridgeEntry(work,date,stock,{field,...shipped}),row);
+    fridgeSave(row?{...row,date,stock,updated:Date.now(),...shipped}:fridgeEntry(work,date,stock,shipped),row);
   });
 }
 // 記録したあとの画面に出す、冷蔵庫の数。
 function fridgeLine(row) {
-  if(!row.done||row.crop!==fridgeCrop||!Object.hasOwn(fridgeWorks,row.work))return '';
-  const s=fridgeState(), {dir}=fridgeWorks[row.work], now=s.left.length?stockAmounts(s.left):'なし';
+  row=entries.find(r=>r.id===row.id)||row;
+  if(!row.done||row.crop!==fridgeCrop)return '';
+  const s=fridgeState(), now=s.left.length?stockAmounts(s.left):'なし';
+  if(keepsHarvest(row))return row.stored&&row.qty?`<div class="fridge-line">${icon('snow',22)}<p>冷蔵庫に ${stockQty(row)}<br>いまの残り <b>${now}</b></p></div>${shortNote(s)}`:'';
+  if(!Object.hasOwn(fridgeWorks,row.work))return '';
+  const {dir}=fridgeWorks[row.work];
   if(row.stock)return `<div class="fridge-line">${icon('snow',22)}<p>${row.stock.dir==='check'?'':`${{in:'冷蔵庫に',out:'冷蔵庫から',count:'数え直して'}[dir]} ${stockQty(row.stock)}<br>`}いまの残り <b>${now}</b></p></div>${shortNote(s)}`;
   if(dir==='out'&&!s.left.length)return '';
   return `<button type="button" class="setting" data-fridge-row="${row.id}">${icon('snow',22)}<span>${dir==='in'?'冷蔵庫に入れた数を書く':'冷蔵庫の残りから引く'}${s.left.length?`<small>いまの残り ${now}</small>`:''}</span>${icon('right')}</button>`;

@@ -867,6 +867,25 @@ a.setting { display:flex; align-items:center; color:inherit; text-decoration:non
 .grown p { margin:0; font-size:15px; line-height:1.5; color:#35543f; }
 .grown b { display:block; font-size:18px; line-height:1.4; color:#24452f; }
 .field-view small { color:#55665b; font-size:13px; line-height:1.5; }
+.work-part { display:grid; gap:13px; }
+.work-part>* { min-width:0; }
+.work-part+.work-part { padding-top:15px; border-top:1px solid #dfe7dd; }
+.work-part h3,.run-part h3 { margin:0; font-size:16px; }
+.sheet-body .quick-hint { margin:0; font-size:15px; color:#35543f; }
+.run-part { display:grid; gap:8px; justify-items:start; }
+.record-part.run-part h3 { margin:0; }
+.run-part .chips.run-chips { margin:0; }
+.sheet-body .run-text { margin:0; font-size:15px; line-height:1.5; font-weight:600; color:#24452f; }
+.record-part:empty { display:none; }
+.chips button[data-with] { gap:4px; }
+.record-part .mate { width:100%; margin-top:9px; }
+.mate img { width:36px; height:36px; }
+.mate span { flex:1; min-width:0; display:grid; gap:2px; overflow-wrap:anywhere; }
+.setting.mate small { margin:0; }
+.next-plan .run-part { flex:1 1 100%; padding-top:9px; border-top:1px solid #eddfb4; }
+.next-row time.span { font-size:14px; line-height:1.4; }
+.recent-row .record-body b .nowrap { display:inline; margin:0; font:inherit; color:inherit; }
+.next-plans:has(.span) .next-row time { width:92px; }
 .quick .later { padding-top:15px; border-top:1px solid #dfe7dd; }
 .quick .later legend { float:left; width:100%; color:#55665b; }
 .quick .later .work-tiles { clear:both; }
@@ -887,7 +906,8 @@ dialog.fresh .sheet-title h2 { color:var(--leaf); gap:7px; }
 .record-head>svg { flex:none; color:var(--leaf); }
 .record-head b { font-size:21px; overflow-wrap:anywhere; }
 .options .record-head p { margin-top:3px; font-size:16px; line-height:1.5; }
-.record-head p span { display:inline-flex; align-items:center; gap:3px; margin-left:12px; font-weight:650; color:var(--ink); }
+.record-head p { display:flex; flex-wrap:wrap; gap:0 12px; }
+.record-head p span { display:inline-flex; align-items:center; gap:3px; font-weight:650; color:var(--ink); }
 .options .record-plan { padding:8px 13px; border-radius:10px; background:#eef6ec; font-size:15px; line-height:1.6; }
 .record-links { display:flex; gap:9px; }
 .record-links .outline { min-height:44px; font-size:15px; }
