@@ -153,7 +153,8 @@ function photosWaiting(form) {
   notice('写真を入れています。終わってから、もう一度押してください。');
   return true;
 }
-function bindPhotos(form,label,beforeTake) {
+// changed を渡すと、写真が増えたり減ったりするたびに呼ぶ。画面を閉じたあとに入り終えた写真も渡す。
+function bindPhotos(form,label,beforeTake,changed) {
   const box=form.querySelector('.photo-field .shots'), input=form.elements.photos;
   const draw=()=>{
     const ids=photosOf(form), waiting=+form.dataset.waiting||0;
@@ -166,7 +167,7 @@ function bindPhotos(form,label,beforeTake) {
     const mine=e.target.closest('[data-mine]'), take=e.target.closest('[data-take]');
     if(mine){
       const list=()=>photosOf(form).map(id=>({id,label:label()}));
-      return viewPhotos(list(),+mine.dataset.nth,id=>{input.value=photosOf(form).filter(x=>x!==id).join(' ');draw();return list()});
+      return viewPhotos(list(),+mine.dataset.nth,id=>{input.value=photosOf(form).filter(x=>x!==id).join(' ');changed?.();draw();return list()});
     }
     if(!take)return;
     beforeTake?.();
@@ -175,8 +176,10 @@ function bindPhotos(form,label,beforeTake) {
       form.dataset.waiting=Math.min(files.length,room);draw();
       const ids=await addPhotos(files,room);
       delete form.dataset.waiting;
-      if(!form.isConnected)return;
+      if(!form.isConnected&&!changed)return;
       input.value=[...photosOf(form),...ids].join(' ');
+      if(ids.length)changed?.();
+      if(!form.isConnected)return;
       if(ids.length===files.length)$('#dialog-error').hidden=true;
       draw();
       box.lastElementChild?.scrollIntoView({block:'nearest'});

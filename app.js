@@ -1,23 +1,78 @@
 'use strict';
 
-const standardCrops = {
-  negi:   {name:'ネギ', tasks:['土寄せ','追肥','収穫','出荷','定植','草取り','水やり','防除','見回り']},
-  kiwi:   {name:'キウイ', tasks:['剪定','誘引','収穫','出荷','受粉','摘果','施肥','防除','見回り']},
-  carrot: {name:'ニンジン', tasks:['収穫','出荷','種まき','間引き','水やり','追肥','草取り','防除','見回り']},
-  onion:  {name:'玉ねぎ', tasks:['追肥','草取り','収穫','出荷','定植','種まき','水やり','防除','見回り']},
-  rice:   {name:'米', tasks:['田起こし','代かき','種まき','田植え','水の見回り','除草剤','追肥','防除','草刈り','稲刈り','もみすり','出荷']},
-  // garden＝家庭菜園の野菜。出荷する作物とは分けて並べる。
-  hakusai: {name:'白菜', garden:true, tasks:['収穫','種まき','定植','間引き','追肥','水やり','草取り','防除','見回り']},
-  daikon:  {name:'大根', garden:true, tasks:['収穫','種まき','間引き','土寄せ','追肥','水やり','草取り','防除','見回り']},
-  potato:  {name:'ジャガイモ', garden:true, tasks:['収穫','植え付け','芽かき','土寄せ','追肥','水やり','草取り','防除','見回り']}
+// 1年の作業を「作業:月」で、土づくりから片づけまでの順に並べる。月は関東の平野部での一般的な時期（出典と決め方は research/作業の一覧.md）。月が無い物は、いつでも出す。
+const yearly = text => {
+  const year={};
+  for(const item of text.trim().split(/\s+/)) {
+    const [work,when='']=item.split(':');
+    year[work]=when.split(',').filter(Boolean).flatMap(span=>{
+      const [a,b=a]=span.split('-').map(Number);
+      return Array.from({length:(b-a+12)%12+1},(_,i)=>(a-1+i)%12+1);
+    });
+  }
+  return {year,tasks:Object.keys(year)};
 };
-// 防除・追肥などのときだけ、使った物の欄を出す。
-const supplyWorks = {防除:'使った薬',除草剤:'使った薬',追肥:'使った肥料',施肥:'使った肥料'};
+// 育ち具合の読み方。start＝起点の作業、last＝1作の長さ（日）、due＝「作業:起点から1回目までの日数/くり返す間隔/起点から何日で終わりか」。
+// 1回だけの作業は最初の数字だけ。終わりを書いた物とくり返す物は、月も合うときだけ「そろそろ」と出す。
+// ask＝起点の日の聞き方、idle＝起点より前の段階の呼び方、after＝「作業:先にする作業+日数」（起点からの日数だけでは決まらない物）。日数の出典と決め方も research/作業の一覧.md。
+const growing = (start,last,due,ask='',idle='',after='') => ({grow:{start,last,ask,idle,after:after.split(/[:+]/),due:Object.fromEntries(due.split(' ').map(s=>{
+  const [work,days]=s.split(':'), [first,every=0,until]=days.split('/').map(Number);
+  return [work,[first,every,until]];
+}))}});
+const standardCrops = {
+  negi:   {name:'ネギ', ...yearly(`土づくり:10-5 耕うん:12-6 元肥:12-6 溝切り:1-3,5-7 種まき:3-5,10-12 育苗:3-6,10-2 定植:1-3,5-7 水やり:4-8 追肥:3-7,9-11 土寄せ:3-7,9-12 止め土:4-7,10-2
+    草取り:3-10 除草剤:2-9 薬剤散布:3-10 収穫:11-3,5-8 皮むき:11-3,5-8 選別:11-3,5-8 箱詰め:11-3,5-8 出荷:11-3,5-8 片づけ:12-3,7-8 見回り`),
+    ...growing('定植',330,'追肥:30/25 土寄せ:30/25 止め土:105/0/300 収穫:105/0/330','定植した日','','収穫:止め土+30')},
+  kiwi:   {name:'キウイ', ...yearly(`剪定:12-2 枝の片づけ:12-3 土づくり:11-2 元肥:3,11-12 誘引:2-6 芽かき:4-5 摘蕾:5 花粉取り:5 受粉:5 摘果:6-7 夏の剪定:6-8 追肥:5-6,9-10 草刈り:4-9
+    水やり:7-9 薬剤散布:3-12 台風対策:8-10 収穫:10-12 選別:10-12 貯蔵:11-12 追熟:11-4 箱詰め:11-4 出荷:11-4 見回り`),
+    ...growing('受粉',240,'摘果:12/25/50 収穫:170/0/230','','受粉の前の手入れ')},
+  carrot: {name:'ニンジン', ...yearly(`土づくり:2-3,5-7 耕うん:2-4,6-8 元肥:3-4,7-8 うね立て:3-4,7-8 種まき:3-4,7-8 水やり:3-5,7-9 除草剤:3-4,7-8 草取り:4-6,8-10 間引き:4-5,8-10 追肥:4-5,9-10
+    中耕:4-5,8-10 土寄せ:5,9-12 薬剤散布:4-6,7-10 収穫:6-7,11-2 洗い:6-7,11-3 選別:6-7,11-3 箱詰め:6-7,11-3 出荷:6-7,11-3 片づけ:1-3,7-8 見回り`),
+    ...growing('種まき',260,'除草剤:0 間引き:30/18/50 中耕:30 追肥:47 土寄せ:47/15/62 収穫:90','種をまいた日')},
+  onion:  {name:'玉ねぎ', ...yearly(`種まき:9 育苗:9-11 土づくり:9-10 耕うん:10-11 元肥:10-11 うね立て:10-11 マルチ張り:10-11 定植:11-12 追肥:12-3 草取り:12-5 水やり:11,3-5 薬剤散布:3-5
+    収穫:4-6 葉切り:4-7 乾燥:4-7 貯蔵:5-8 選別:4-8 箱詰め:4-8 出荷:4-8 マルチはぎ:5-7 見回り`),
+    ...growing('定植',280,'追肥:25/45 収穫:170/0/280','定植した日')},
+  rice:   {name:'米', ...yearly(`土づくり:10-3 田起こし:11-4 あぜ塗り:2-4 種もみ準備:3-5 種まき:3-5 育苗:3-6 元肥:4-6 代かき:4-6 田植え:4-6 除草剤:4-7 水の見回り:4-9 中干し:6-7 穂肥:7-8 草刈り:4-9
+    薬剤散布:5-9 落水:8-9 稲刈り:8-10 乾燥:8-10 もみすり:8-10 袋詰め:8-11 出荷:8-12 秋起こし:10-11`),
+    ...growing('田植え',200,'除草剤:0/7/30 中干し:33 穂肥:68/0/90 落水:111/0/140 稲刈り:125','田植えの日')},
+  // garden＝家庭菜園の野菜。出荷する作物とは分けて並べる。
+  hakusai: {name:'白菜', garden:true, ...yearly(`土づくり:7-8 耕うん:8-9 元肥:8-9 うね立て:8-9 マルチ張り:8-9 種まき:7-9 育苗:7-9 定植:8-10 水やり:8-10 追肥:9-10 草取り:9-11 薬剤散布:9-11 頭しばり:12-1 収穫:10-3 貯蔵:12-3 片づけ:1-3 見回り`),
+    ...growing('定植',200,'追肥:14/14/45 収穫:60','定植した日')},
+  daikon:  {name:'大根', garden:true, ...yearly(`土づくり:2-3,7-8 耕うん:2-4,8-9 元肥:3-4,8-9 うね立て:3-4,8-9 マルチ張り:3-4 種まき:3-4,8-10 水やり:3-4,8-10 間引き:4-5,9-10 追肥:4-5,9-10 草取り:4-5,9-11 土寄せ:4-5,9-12 薬剤散布:3-5,9-12 収穫:5-6,10-3 洗い:5-6,10-3 貯蔵:12-2 片づけ:1-3,6 見回り`),
+    ...growing('種まき',200,'間引き:15/12/40 追肥:22/21/50 土寄せ:20/10/40 収穫:60','種をまいた日')},
+  potato:  {name:'ジャガイモ', garden:true, ...yearly(`土づくり:12-2 耕うん:2-3 元肥:2-3 種いも準備:2-3 植え付け:2-4 マルチ張り:2-4 芽かき:4-5 追肥:4-5 土寄せ:4-5 草取り:4-6 薬剤散布:5-7 収穫:6-8 乾燥:6-8 選別:6-8 貯蔵:6-9 見回り`),
+    ...growing('植え付け',170,'芽かき:25 追肥:25/18/50 土寄せ:25/18/50 収穫:100','植え付けた日')},
+  // spare＝最初は選んでいない野菜。「今の作物を選ぶ」でチェックを入れると出る。picks＝何度もとる野菜（とり始めても、追肥や芽かきが続く）。
+  cabbage: {name:'キャベツ', garden:true, spare:true, ...yearly(`土づくり:7-8 耕うん:8-9 元肥:8-9 うね立て:8-9 種まき:7-8 育苗:7-9 定植:8-9 水やり:8-10 追肥:9-10 土寄せ:9-10 草取り:9-11 薬剤散布:9-11 収穫:10-2 片づけ:12-3 見回り`),
+    ...growing('定植',200,'追肥:14/20/40 土寄せ:30 収穫:70','定植した日')},
+  lettuce: {name:'レタス', garden:true, spare:true, ...yearly(`土づくり:7-8 耕うん:8-9 元肥:8-9 うね立て:8-9 マルチ張り:8-9 種まき:8-9 育苗:8-10 定植:8-10 水やり:8-10 追肥:9-11 草取り:9-11 薬剤散布:9-11 収穫:10-2 片づけ:11-3 見回り`),
+    ...growing('定植',170,'追肥:28 収穫:45','定植した日')},
+  spinach: {name:'ホウレンソウ', garden:true, spare:true, ...yearly(`土づくり:8-10 耕うん:9-11 元肥:9-11 うね立て:9-11 種まき:9-11 水やり:9-11 間引き:9-11 追肥:10-12 草取り:9-12 薬剤散布:9-11 収穫:10-2 片づけ:12-3 見回り`),
+    ...growing('種まき',160,'間引き:6/9/18 追肥:20 収穫:40','種をまいた日')},
+  broccoli:{name:'ブロッコリー', garden:true, spare:true, ...yearly(`土づくり:7-8 耕うん:7-8 元肥:7-8 うね立て:7-8 種まき:7-8 育苗:7-8 定植:7-9 水やり:7-9 追肥:8-10 土寄せ:8-10 草取り:8-10 薬剤散布:8-10 収穫:10-3 片づけ:12-3 見回り`),
+    ...growing('定植',240,'追肥:18/35/60 土寄せ:18/35/60 収穫:75','定植した日')},
+  tomato:  {name:'トマト', garden:true, spare:true, picks:true, ...yearly(`土づくり:3-4 種まき:3 育苗:3-5 耕うん:4 元肥:4-5 うね立て:4-5 マルチ張り:4-5 定植:4-5 支柱立て:4-5 誘引:5-8 芽かき:5-8 追肥:6-8 水やり:5-9 草取り:5-8 薬剤散布:5-8 収穫:6-10 片づけ:8-11 見回り`),
+    ...growing('定植',220,'支柱立て:0 誘引:14/10/100 芽かき:14/10/100 追肥:30/15/90 収穫:50','定植した日')},
+  nasu:    {name:'ナス', garden:true, spare:true, picks:true, ...yearly(`種まき:2-3 育苗:2-5 土づくり:3-4 耕うん:4 元肥:4 うね立て:4-5 マルチ張り:4-5 定植:4-5 支柱立て:4-6 誘引:6-8 芽かき:5-7 追肥:5-9 水やり:5-9 草取り:5-9 薬剤散布:5-9 剪定:7-8 収穫:6-10 片づけ:10-11 見回り`),
+    ...growing('定植',220,'支柱立て:14 芽かき:14 追肥:21/14/150 収穫:35','定植した日')},
+  cucumber:{name:'キュウリ', garden:true, spare:true, picks:true, ...yearly(`土づくり:3-4 耕うん:4 元肥:4 種まき:4-5 育苗:4-5 うね立て:4-5 マルチ張り:4-5 定植:4-5 支柱立て:4-5 誘引:5-7 芽かき:5-6 追肥:6-8 水やり:5-8 草取り:5-8 薬剤散布:5-8 収穫:6-8 片づけ:8-9 見回り`),
+    ...growing('定植',150,'支柱立て:7 誘引:14/7/80 芽かき:14 追肥:45/14/100 収穫:45','定植した日')},
+  piman:   {name:'ピーマン', garden:true, spare:true, picks:true, ...yearly(`種まき:2-3 育苗:2-5 土づくり:4 耕うん:4 元肥:4-5 うね立て:4-5 マルチ張り:4-5 定植:4-6 支柱立て:4-6 誘引:6-8 芽かき:5-6 追肥:5-9 水やり:5-9 草取り:5-9 薬剤散布:5-9 収穫:6-10 片づけ:10-11 見回り`),
+    ...growing('定植',220,'支柱立て:0 芽かき:14 追肥:28/17/140 収穫:30','定植した日')},
+  satoimo: {name:'サトイモ', garden:true, spare:true, ...yearly(`土づくり:2-3 耕うん:3-4 元肥:3-4 うね立て:3-4 種いも準備:3-4 植え付け:4-5 マルチ張り:4-5 芽かき:5-6 追肥:5-7 土寄せ:5-7 草取り:5-8 水やり:7-9 薬剤散布:6-8 収穫:10-11 貯蔵:11-12 片づけ:11-12 見回り`),
+    ...growing('植え付け',280,'芽かき:45 追肥:45/20/90 土寄せ:45/20/90 収穫:180','植え付けた日')}
+};
+// 前の版では「防除」と呼んでいた。前の記録も、読み込むときに同じ名前へそろえる。
+const currentWork = w => w==='防除'?'薬剤散布':w;
+// 薬剤散布・追肥などのときだけ、使った物の欄を出す。
+const supplyWorks = {薬剤散布:'使った薬',除草剤:'使った薬',種もみ準備:'使った薬',追肥:'使った肥料',穂肥:'使った肥料',元肥:'使った肥料',施肥:'使った肥料',土づくり:'使った資材'};
 // 稲刈りは「収穫」として数量を書けるようにし、集計でも収穫量に入れる。
 const totalKind = work => work==='稲刈り'?'収穫':['収穫','出荷'].includes(work)?work:'';
 const units = ['kg','俵','箱','袋','個','本','束','ケース','コンテナ'];
 const pictures = {negi:'assets/negi.svg',kiwi:'assets/kiwi.svg',carrot:'assets/carrot.svg',onion:'assets/onion.svg',rice:'assets/rice.svg',
-  hakusai:'assets/hakusai.svg',daikon:'assets/daikon.svg',potato:'assets/potato.svg',garden:'assets/garden.svg'};
+  hakusai:'assets/hakusai.svg',daikon:'assets/daikon.svg',potato:'assets/potato.svg',cabbage:'assets/cabbage.svg',lettuce:'assets/lettuce.svg',
+  spinach:'assets/spinach.svg',broccoli:'assets/broccoli.svg',tomato:'assets/tomato.svg',nasu:'assets/nasu.svg',cucumber:'assets/cucumber.svg',
+  piman:'assets/piman.svg',satoimo:'assets/satoimo.svg',garden:'assets/garden.svg'};
 const pages = {home:['ホーム','home'], journal:['作業日誌','book'], timer:['タイマー','timer'], calendar:['カレンダー','calendar'], totals:['収穫・出荷','chart'], machines:['農機具','wrench']};
 // 農機具は、下の並びには出さず、ホームから開く。
 const navPages = Object.entries(pages).filter(([k])=>k!=='machines');
@@ -95,6 +150,21 @@ function checkSupply(s) {
   if(!s||!['name','rate','amount'].every(k=>typeof s[k]==='string'&&s[k].length<=40)||!s.name.trim())throw Error();
   return {name:s.name,rate:s.rate,amount:s.amount};
 }
+// 入力欄に書いた薬や肥料。倍率は数字だけでも受け取る。
+function readSupply(name,rate,amount) {
+  const half=s=>s.normalize('NFKC').trim(), s={name:name.trim(),rate:half(rate),amount:half(amount)};
+  if(/^[\d,]+$/.test(s.rate))s.rate+='倍';
+  return s;
+}
+// 数量は半角・全角の数字で受け取る。空は空のまま、数字でなければ null。
+const readQty = raw => {const s=raw.normalize('NFKC').trim();return !s||/^\d{1,8}(\.\d{1,3})?$/.test(s)&&Number(s)>0?s:null};
+const qtyHelp = '数量は0より大きい数を小数点以下3桁までで入力してください。';
+// 同じ作物に、同じ薬や肥料を使った記録。
+const usedBefore = (crop,work,name,id) => name.trim()?logs().filter(x=>x.id!==id&&x.supply&&x.crop===crop&&x.work===work&&plain(x.supply.name)===plain(name)):[];
+function usedText(crop,work,name,date,id) {
+  const used=date?usedBefore(crop,work,name,id).filter(x=>x.date<=date&&x.date>addDays(date,-365)):[];
+  return used.length?`${crops[crop].name}には、この1年で${used.length}回使った記録があります（前回 ${relative(used[0].date)}）。`:'';
+}
 const amount = r => r.qty ? `${fmt(r.qty)} ${r.unit}` : '';
 
 // Keep board preferences separate from logs so changing the season never rewrites a record.
@@ -103,11 +173,13 @@ const boardKey = () => storageKey+'board.'+mode;
 const cropId = name => 'extra-'+Array.from(name,c=>c.codePointAt(0).toString(16)).join('-');
 // 「米」や「大根」を自分で足していた場合は、あとから入った標準の作物にまとめる。
 const renamedCrops = Object.fromEntries(Object.entries({米:'rice',白菜:'hakusai',ハクサイ:'hakusai',はくさい:'hakusai',大根:'daikon',ダイコン:'daikon',だいこん:'daikon',
-  ジャガイモ:'potato',じゃがいも:'potato',馬鈴薯:'potato'}).map(([name,k])=>[cropId(name),k]));
+  ジャガイモ:'potato',じゃがいも:'potato',馬鈴薯:'potato',キャベツ:'cabbage',きゃべつ:'cabbage',レタス:'lettuce',れたす:'lettuce',ホウレンソウ:'spinach',ほうれんそう:'spinach',
+  ほうれん草:'spinach',ホウレン草:'spinach',ブロッコリー:'broccoli',ぶろっこりー:'broccoli',ブロッコリ:'broccoli',トマト:'tomato',とまと:'tomato',ナス:'nasu',なす:'nasu',茄子:'nasu',
+  キュウリ:'cucumber',きゅうり:'cucumber',胡瓜:'cucumber',ピーマン:'piman',ぴーまん:'piman',サトイモ:'satoimo',さといも:'satoimo',里芋:'satoimo',里いも:'satoimo'}).map(([name,k])=>[cropId(name),k]));
 const currentCrop = k => Object.hasOwn(renamedCrops,k)?renamedCrops[k]:k;
 const cropLabel = k => esc(crops[k].name);
-const extraTasks = ['収穫','出荷','種まき','定植','水やり','追肥','草取り','防除','見回り'];
-const gardenTasks = ['収穫','種まき','植え付け','間引き','追肥','水やり','草取り','防除','見回り'];
+const extraTasks = ['土づくり','耕うん','元肥','種まき','定植','水やり','追肥','草取り','薬剤散布','収穫','選別','箱詰め','出荷','片づけ','見回り'];
+const gardenTasks = ['土づくり','耕うん','元肥','種まき','植え付け','間引き','水やり','追肥','草取り','薬剤散布','収穫','片づけ','見回り'];
 // 'garden' は家庭菜園の野菜ぜんぶを指す。日誌の絞り込みとホームのカードで使う。
 const isGarden = k => k==='garden'||!!crops[k]?.garden;
 const inCrop = (k,wanted) => !wanted||k===wanted||(wanted==='garden'&&isGarden(k));
@@ -120,7 +192,7 @@ function cropGroups(list) {
 // 箱詰めは出荷する作物の仕事なので、家庭菜園の野菜は出さない。
 const packCrops = () => {const main=activeCrops.filter(k=>!isGarden(k));return main.length?main:activeCrops};
 const lastGarden = () => logs().find(r=>isGarden(r.crop)&&activeCrops.includes(r.crop))?.crop||activeCrops.find(isGarden);
-const defaultBoard = () => ({extra:[],active:Object.keys(standardCrops)});
+const defaultBoard = () => ({extra:[],active:Object.keys(standardCrops).filter(k=>!standardCrops[k].spare)});
 function buildBoard(value) {
   if(!value||!Array.isArray(value.extra)||!Array.isArray(value.active)||!Array.isArray(value.garden??[])) throw Error();
   const catalog={...standardCrops};
@@ -171,7 +243,7 @@ function manageCrops(afterSave) {
           <div class="board-group ${group}">${cropKeys.filter(k=>isGarden(k)===(group==='garden')).map(k=>choice(k,crops[k].name,activeCrops.includes(k))).join('')}</div>`).join('')}</div>
         <div><label for="new-crop">ほかの作物を追加</label>
           <div class="segmented wide">${[['garden','家庭菜園'],['main','出荷する作物']].map(([v,t],i)=>`<label><input type="radio" name="group" value="${v}" ${i?'':'checked'}><span>${t}</span></label>`).join('')}</div>
-          <div class="new-crop"><input id="new-crop" maxlength="16" placeholder="例　ほうれん草" autocomplete="off">
+          <div class="new-crop"><input id="new-crop" maxlength="16" placeholder="例　カボチャ" autocomplete="off">
           <button type="button" id="add-crop" class="outline">${icon('plus',18)}追加</button></div></div>
       </div>
       <div class="sheet-foot"><button type="button" data-action="close" class="outline">キャンセル</button>
@@ -236,7 +308,7 @@ function samples() {
     [-1,'negi','収穫','北の畑',true,'太いものから収穫','35','kg'],
     [-1,'kiwi','出荷','果樹園',true,'直売所へ','8','箱'],
     [-2,'carrot','収穫','東の畑',true,'','48','kg'],
-    [-3,'onion','防除','南の畑',true,'','','kg',{name:'薬剤A（見本）',rate:'1000倍',amount:'100L'}],
+    [-3,'onion','薬剤散布','南の畑',true,'','','kg',{name:'薬剤A（見本）',rate:'1000倍',amount:'100L'}],
     [-4,'kiwi','収穫','果樹園',true,'','24','kg'],
     [-5,'negi','追肥','北の畑',true,'','','kg',{name:'肥料A（見本）',rate:'',amount:'20kg'}],
     [-6,'rice','田起こし','田んぼ',true,''],
@@ -255,7 +327,7 @@ function validated(rows,keys=cropKeys) {
   const ids = new Set();
   if (!Array.isArray(rows)) throw Error();
   return rows.map(r=>{
-    if (r?.crop) r={...r,crop:currentCrop(r.crop)};
+    if (r?.crop) r={...r,crop:currentCrop(r.crop),work:currentWork(r.work)};
     if (!r || !/^[\w-]{1,80}$/.test(r.id) || typeof r.id!=='string' || ids.has(r.id) ||
       !keys.includes(r.crop) || typeof r.work!=='string' || !r.work.trim() || r.work.length>40 ||
       typeof r.field!=='string'||r.field.length>40 || typeof r.note!=='string'||r.note.length>1500 ||
@@ -393,19 +465,20 @@ function render() {
 function homeTasks(date){
   return entries.filter(r=>activeCrops.includes(r.crop)&&(r.date===date||(!r.done&&r.date<date)));
 }
+const taskRow=r=>`<div class="task-row ${r.done?'done':''}">
+    <button type="button" class="check" data-check="${r.id}" ${r.packing?'':`role="checkbox" aria-checked="${r.done}"`} aria-label="${esc(crops[r.crop].name+'の'+r.work+' '+r.field+(r.packing?' 記録を編集':''))}">
+      <span>${r.done?icon('check',18):''}</span></button>
+    <button class="row-detail" data-edit="${r.id}">
+      ${badge(r.crop)}<b class="work">${esc(r.work)}${r.qty?' '+amount(r):''}${r.packing?' '+fmt(packingTotals(r.packing).boxes)+'箱':''}</b>
+      <span class="location">${r.date<today()&&!r.done&&page==='home'?`<small>${shortDate(r.date)}から繰越</small>`:''}${r.field?icon('pin',16)+esc(r.field):''}</span>${icon('right',18)}
+    </button></div>`;
 function taskList(date,home=false) {
   // A check should stay under the same finger, even when the list is long.
   const rows=home?homeTasks(date):entries.filter(r=>r.date===date);
   return `<section class="panel tasks">
     <div class="panel-top"><h2>${icon('list',24)}${home?'今日の作業':`${md(date)}（${dayName(date)}）`}</h2>
       <button type="button" class="outline" data-action="plan">${icon('plus',18)}予定を追加</button></div>
-    ${rows.map(r=>`<div class="task-row ${r.done?'done':''}">
-      <button type="button" class="check" data-check="${r.id}" ${r.packing?'':`role="checkbox" aria-checked="${r.done}"`} aria-label="${esc(crops[r.crop].name+'の'+r.work+' '+r.field+(r.packing?' 記録を編集':''))}">
-        <span>${r.done?icon('check',18):''}</span></button>
-      <button class="row-detail" data-edit="${r.id}">
-        ${badge(r.crop)}<b class="work">${esc(r.work)}${r.qty?' '+amount(r):''}${r.packing?' '+fmt(packingTotals(r.packing).boxes)+'箱':''}</b>
-        <span class="location">${home&&r.date<date?`<small>${shortDate(r.date)}から繰越</small>`:''}${r.field?icon('pin',16)+esc(r.field):''}</span>${icon('right',18)}
-      </button></div>`).join('')||empty('この日の作業はありません','「予定を追加」で作業を入れられます。')}
+    ${rows.map(taskRow).join('')||empty('この日の作業はありません','「予定を追加」で作業を入れられます。')}
     ${!home&&date<=today()?`<button class="link center" data-action="day-log">${icon('plus',18)}この日の作業を記録</button>`:''}
   </section>`;
 }
@@ -473,16 +546,16 @@ function homeScreen() {
   </section>
   ${homeNotes()}${machineAlert()}
   <div class="board-bar">
-    <h2>${icon('sprout',23)}今の作物</h2>
+    <h2>${icon('pen',22)}作業を記録</h2>
     <button class="link" data-action="manage-crops">${icon('pen',17)}作物を選ぶ</button>
   </div>`;
   if(!activeCrops.length)return head+needCrops()+machinePanel()+'</div>';
   const {main,garden}=cropGroups(activeCrops), cards=garden.length?[...main,'garden']:main;
-  return head+`<div class="crop-row" style="--columns:${cropColumns(cards.length)}" aria-label="作物ごとの日誌">${cards.map(k=>{
+  return head+`<div class="crop-row" style="--columns:${cropColumns(cards.length)}" aria-label="作物を選んで記録">${cards.map(k=>{
     const last=records.find(r=>inCrop(r.crop,k));
     return `<button type="button" class="crop-card ${tone(k)}" data-crop="${k}">${pic(k)}
-      <span><b>${k==='garden'?'家庭菜園':cropLabel(k)}</b><small>${last?`${relative(last.date)}　${k==='garden'?cropLabel(last.crop):esc(last.work)}`:k==='garden'?`${cropLabel(garden[0])}など${garden.length}種類`:'日誌を開く'}</small></span>
-      ${icon('right',19)}</button>`;
+      <span><b>${k==='garden'?'家庭菜園':cropLabel(k)}</b><small>${last?`${relative(last.date)}　${k==='garden'?cropLabel(last.crop):esc(last.work)}`:k==='garden'?`${cropLabel(garden[0])}など${garden.length}種類`:'まだ記録なし'}</small></span>
+      ${icon('plus',20)}</button>`;
   }).join('')}</div>
   <div class="dashboard">${mapPanel()}<div class="stack">${taskList(t,true)}${nextPlans()}${machinePanel()}</div>
     <section class="panel recent">
@@ -600,6 +673,7 @@ function totalsScreen() {
 let editorGuard=null;
 function sheet(title,body,kind='') {
   editorGuard=null;
+  openRecord=null;
   dialog.className=kind;
   dialog.innerHTML=`<div class="sheet-title"><h2 id="dialog-title">${title}</h2><button data-action="close" class="icon-btn" type="button" aria-label="閉じる" autofocus>${icon('close',24)}</button></div>
     <p role="alert" id="dialog-error" class="warning" hidden></p>${body}`;
@@ -640,7 +714,6 @@ function compose({row,draft,field,restored=false,done=true,date=today(),crop=act
       </div>
       ${photoField(r.photos,'畑の写真')}
       <label>メモ <small>任意</small><textarea name="note" maxlength="1500" placeholder="作業の続きや気づいたこと" rows="2">${esc(r.note)}</textarea></label>
-      ${entries.find(x=>x.id===row?.id)?.done?`<button type="button" class="outline again" data-again>${icon('history',18)}同じ内容で今日の記録を作る</button>`:''}
     </div>
     <div class="sheet-foot">${row?`<button type="button" class="delete" data-remove="${r.id}">${icon('trash',18)}削除</button>`:''}
       <button class="primary" type="submit" id="save">${icon('check',21)}<span>${row?'変更を保存':r.done?'記録を保存':'予定を保存'}</span></button></div>
@@ -666,8 +739,9 @@ function compose({row,draft,field,restored=false,done=true,date=today(),crop=act
     list.hidden=!open;
   }
   const workOptions=()=>{
-    $('#work-list').innerHTML=[...(fieldPlace(f.field.value)?.use==='nursery'?['育苗']:[]),...crops[f.crop.value].tasks].map(w=>`<button type="button" data-work="${w}" aria-pressed="${w===f.work.value.trim()}">${w}</button>`).join('');
-    const work=f.work.value.trim(), kind=Object.hasOwn(supplyWorks,work)?supplyWorks[work]:'';
+    const {now,later}=seasonWorks(f.crop.value,f.date.value||today(),f.field.value,f.status.value==='done');
+    $('#work-list').innerHTML=[...now,...later].map(w=>`<button type="button" data-work="${w}" aria-pressed="${w===f.work.value.trim()}">${w}</button>`).join('');
+    const work=currentWork(f.work.value.trim()), kind=Object.hasOwn(supplyWorks,work)?supplyWorks[work]:'';
     $('#quantity').hidden=!totalKind(work);
     $('#supply').hidden=!kind;
     if(kind){
@@ -676,12 +750,8 @@ function compose({row,draft,field,restored=false,done=true,date=today(),crop=act
       supplyNote();
     }
   };
-  const usedBefore=()=>logs().filter(x=>x.id!==row?.id&&x.supply&&x.crop===f.crop.value&&x.work===f.work.value.trim()&&
-    f.supply.value.trim()&&plain(x.supply.name)===plain(f.supply.value));
   function supplyNote(){
-    const d=f.date.value;
-    const used=d?usedBefore().filter(x=>x.date<=d&&x.date>addDays(d,-365)):[];
-    $('#supply-note').textContent=used.length?`${crops[f.crop.value].name}には、この1年で${used.length}回使った記録があります（前回 ${relative(used[0].date)}）。`:'';
+    $('#supply-note').textContent=usedText(f.crop.value,f.work.value.trim(),f.supply.value,f.date.value,row?.id);
   }
   workOptions();
   const state=()=>JSON.stringify([...new FormData(form)]), initial=restored?null:state(), startedIn=mode;
@@ -707,7 +777,7 @@ function compose({row,draft,field,restored=false,done=true,date=today(),crop=act
       if(usual&&(!f.work.value||crops[usual].tasks.includes(f.work.value)))pickCrop(usual);
     }
     if(e.target.name==='supply'&&!f.rate.value&&!f.used.value){
-      const last=usedBefore()[0]?.supply;
+      const last=usedBefore(f.crop.value,f.work.value.trim(),f.supply.value,row?.id)[0]?.supply;
       if(last){f.rate.value=last.rate;f.used.value=last.amount}
     }
     if(e.target.name==='date')supplyNote();
@@ -725,7 +795,6 @@ function compose({row,draft,field,restored=false,done=true,date=today(),crop=act
   f.work.addEventListener('input',workOptions);
   f.supply.addEventListener('input',supplyNote);
   form.addEventListener('click',e=>{
-    if(e.target.closest('[data-again]'))return compose({draft:{...row,date:today(),done:true,qty:'',note:'',photos:[]}});
     if(e.target.closest('[data-garden]')){
       if(!isGarden(f.crop.value)){cropPicked=true;pickCrop(lastGarden())}
       return;
@@ -739,16 +808,13 @@ function compose({row,draft,field,restored=false,done=true,date=today(),crop=act
   form.addEventListener('submit',e=>{
     e.preventDefault();
     if(photosWaiting(form))return;
-    const work=f.work.value.trim();
+    const work=currentWork(f.work.value.trim());
     if(!work) {notice('作業内容を選ぶか入力してください。');f.work.focus();return}
-    const qty=$('#quantity').hidden?'':f.qty.value.normalize('NFKC').trim();
-    if(qty&&(!/^\d{1,8}(\.\d{1,3})?$/.test(qty)||Number(qty)<=0)){
-      notice('数量は0より大きい数を小数点以下3桁までで入力してください。');f.qty.focus();return;
-    }
+    const qty=$('#quantity').hidden?'':readQty(f.qty.value);
+    if(qty===null){notice(qtyHelp);f.qty.focus();return}
     let used=null;
     if(!$('#supply').hidden){
-      used={name:f.supply.value.trim(),rate:f.rate.value.normalize('NFKC').trim(),amount:f.used.value.normalize('NFKC').trim()};
-      if(/^[\d,]+$/.test(used.rate))used.rate+='倍';
+      used=readSupply(f.supply.value,f.rate.value,f.used.value);
       if(!used.name){
         if(used.rate||used.amount){notice(`${supplyWorks[work]}の名前も入れてください。`);f.supply.focus();return}
         used=null;
@@ -786,7 +852,8 @@ function reopenDraft() {
     if(!d)return;
     dropDraft();
     if(d.mode!==mode||!(Date.now()-d.at<36e5))return;
-    const m=machineOf(d.id);
+    const m=machineOf(d.id), written=d.form==='record'&&entries.find(r=>r.id===d.id);
+    if(written){recordSheet(written);notice('記録は残っています。今の写真が入っていなければ、もう一度撮ってください。');return}
     if(d.form==='entry'&&cropKeys.includes(d.values.crop))compose({row:entries.find(r=>r.id===d.id),draft:d.values,restored:true});
     else if(d.form==='machine')editMachine(m||null,d.values);
     else if(d.form==='machineLog'&&m)editMachineLog(m,machineLogs.find(r=>r.id===d.row)||null,d.values,true);
@@ -912,17 +979,20 @@ function csv(rows) {
 }
 function toggle(row) {
   if(row.packing)return editPacking(row);
-  if(!row.done&&row.date>today()){
-    compose({row:{...row,done:true,date:today()}});return;
-  }
+  // 畑の画面の中で終わりにしたとき、先の日の予定を終わりにしたときは、日付と中身を見せる。
+  if(!row.done&&(dialog.open||row.date>today()))return finishPlan(row);
   const changed={...row,done:!row.done,updated:Date.now()};
   if(changed.done&&page==='home')changed.date=today();
   if(!save(entries.map(r=>r.id===row.id?changed:r)))return;
   render();
+  // 畑の画面で「済み」を外したら、その画面も描き直す。
+  if(dialog.open&&fieldPlace(row.field))placeSheet(fieldPlace(row.field));
   const box=$(`[data-check="${row.id}"]`);
   box?.focus({preventScroll:true});
   // 終えたその場で、畑の写真を撮って付けられるようにする。
-  if(changed.done)notice('日誌に記録しました',shootLabel,()=>shoot(row.id));
+  const more=totalKind(row.work)?'数量':Object.hasOwn(supplyWorks,row.work)?supplyWorks[row.work].slice(3):'';
+  if(changed.done&&more)notice('日誌に記録しました',`${more}・写真を足す`,()=>{const now=entries.find(r=>r.id===row.id);if(now?.done)recordSheet(now)});
+  else if(changed.done)notice('日誌に記録しました',shootLabel,()=>shoot(row.id));
   else notice('予定に戻しました');
 }
 document.addEventListener('click',e=>{
@@ -931,7 +1001,7 @@ document.addEventListener('click',e=>{
   const d=b.dataset;
   if(d.page) return navigate(d.page);
   if(d.count!==undefined||d.less!==undefined||d.cut!==undefined||d.action?.endsWith('-timer')||d.action==='add-size'||d.action==='cancel-pack')return timerAction(d);
-  if(d.crop) return navigate('journal',d.crop);
+  if(d.crop) return quickSheet({crop:d.crop==='garden'?lastGarden():d.crop});
   if(d.filter!==undefined) {
     filter.crop=d.filter;filter.field='';render();return;
   }
@@ -947,7 +1017,7 @@ document.addEventListener('click',e=>{
     if(!row)return;
     if(d.check)return toggle(row);
     if(d.edit&&row.packing)return editPacking(row);
-    if(d.edit)return compose({row});
+    if(d.edit)return recordSheet(row);
     return confirmSheet(`${row.done?'記録':'予定'}を削除`,`${md(row.date)}の「${crops[row.crop].name}の${row.work}」を削除します。`,'削除する',()=>{
       if(!save(entries.filter(r=>r.id!==row.id)))return;
       const deletedIn=mode;
@@ -959,9 +1029,9 @@ document.addEventListener('click',e=>{
     });
   }
   switch(d.action){
-    case 'add': compose(page==='calendar'?{date:selected,done:selected<=today()}:{}); break;
-    case 'plan': compose({done:false,date:page==='calendar'?selected:today()});break;
-    case 'day-log': compose({date:selected});break;
+    case 'add': quickSheet(page==='calendar'?{date:selected}:page==='journal'&&filter.field?{field:filter.field}:{}); break;
+    case 'plan': quickSheet({done:false,date:page==='calendar'&&selected>today()?selected:today()});break;
+    case 'day-log': quickSheet({date:selected});break;
     case 'today': selected=today();render();break;
     case 'settings': settings();break;
     case 'manage-crops': manageCrops();break;
@@ -1009,6 +1079,7 @@ function refreshDate(){
 }
 dialog.addEventListener('close',()=>{
   const guard=dialog.open?null:editorGuard;
+  if(!dialog.open)closeRecord();
   if(guard)editorGuard=null;
   if(!dialog.open)dropDraft();
   refreshDate();
@@ -1039,6 +1110,8 @@ setTimeout(sweepPhotos,8000);
 if('serviceWorker' in navigator && location.protocol!=='file:') {
   const updating=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('./sw.js').catch(()=>{});
+  // 畑の3Dの絵は、画面が落ち着いてから端末に入れる。電波の無い畑でも出るようにするため。
+  navigator.serviceWorker.ready.then(r=>setTimeout(()=>r.active?.postMessage('views'),4000)).catch(()=>{});
   navigator.serviceWorker.addEventListener('controllerchange',()=>{
     if(updating)notice('新しい版になりました','読み込み直す',()=>location.reload());
   });

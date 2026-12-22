@@ -103,10 +103,12 @@ const fieldPlace=name=>name?places.find(p=>p.kind==='field'&&plain(p.name)===pla
 // 田んぼやキウイのように、毎年同じ物を作る畑に決めた作物。決めていなければ空。
 const placeFixed=p=>p&&cropKeys.includes(p.crop)?p.crop:'';
 // 記録を始めるときに入れておく畑。前回の畑、無ければその作物に決めた畑。ほかの作物に決めた畑は出さない。
-function usualField(crop) {
-  const open=name=>['',crop].includes(placeFixed(fieldPlace(name)))&&!['store','rest',isGarden(crop)?'':'garden'].includes(fieldPlace(name)?.use||undefined);
-  return fields(crop).find(open)||(places.find(p=>placeFixed(p)===crop)||places.find(p=>isGarden(crop)&&p.use==='garden'))?.name||'';
+function suits(name,crop) {
+  const p=fieldPlace(name);
+  return ['',crop].includes(placeFixed(p))&&!['store','rest',isGarden(crop)?'':'garden'].includes(p?.use||undefined);
 }
+const usualFields=crop=>[...fields(crop).filter(n=>suits(n,crop)),...places.filter(p=>placeFixed(p)===crop).map(p=>p.name),...places.filter(p=>isGarden(crop)&&p.use==='garden').map(p=>p.name)];
+const usualField=crop=>usualFields(crop)[0]||'';
 // 地図に描く絵の作物。使い道を決めた所は、家庭菜園だけ野菜のかごを出す。
 const pictureOf=p=>p.use==='garden'?'garden':p.use?'':placeCrop(p);
 function placeCrop(p) {
@@ -405,7 +407,7 @@ const pinchKnown=()=>{try{return !!localStorage.getItem(storageKey+'pinch')}catc
 function fieldMap() {
   const {main,far}=placeGroups(), shapes=drawMap();
   return `<div class="map-view"><svg class="field-map" viewBox="0 0 ${mapWidth} ${mapBase.height}" role="group" aria-label="畑の地図"><g class="map-ink">${shapes}</g></svg></div>
-    ${pinchKnown()?'':'<p class="map-hint">2本指で広げると、近づいて見られます。</p>'}
+    ${tapKnown()?'':'<p class="map-hint always">畑を押すと、そこでやった作業を記録できます。</p>'}${pinchKnown()?'':'<p class="map-hint">2本指で広げると、近づいて見られます。</p>'}
     ${mapBase.rough?'<p class="map-note">見やすいように、大きさと間隔は実際と変えています。</p>':''}${far.length?farMap(far,main):''}`;
 }
 
@@ -483,7 +485,7 @@ document.addEventListener('pointerdown',e=>{
   mapMoved=true;
   holdFingers();
   try{localStorage.setItem(storageKey+'pinch','1')}catch{}
-  $('.map-hint')?.remove();
+  $('.map-hint:not(.always)')?.remove();
 });
 // 描き直しで指の下の畑が入れ替わっても、動きを受け取り続ける。
 function holdFingers() {
@@ -549,19 +551,20 @@ function mapPanel() {
 
 const usualLabel=p=>p.use?usesOf(p)[p.use][0]:placeFixed(p)?cropLabel(placeFixed(p)):'';
 // ---- 畑を押したとき
-function placeSheet(p) {
+function placeSheet(p,start=null) {
   const tasks=placeTasks(p), last=logs().filter(r=>inPlace(r,p)&&r.date<today())[0];
-  const field=p.kind==='field', stored=machines.filter(m=>m.place&&plain(m.place)===plain(p.name));
+  // 道具置き場と休耕地では、作業の絵は並べず、押したら出す。
+  const field=p.kind==='field', working=field&&!['store','rest'].includes(p.use)&&activeCrops.length>0, stored=machines.filter(m=>m.place&&plain(m.place)===plain(p.name));
   // 新しい順に並べ、前へたどると畑の移り変わりが見られるようにする。
   const shots=field?logs().filter(r=>r.photos&&inPlace(r,p)).flatMap(r=>r.photos.map(id=>({id,label:photoLabel(r)}))):[];
   const route=`https://www.google.com/maps/dir/?api=1&destination=${p.at.join('%2C')}`;
   sheet(`${esc(p.name)}${isDemo()?'<small>お試し</small>':''}`,`<div class="sheet-body options">
     ${stored.length?`<div class="machine-grid" role="group" aria-label="置いてある農機具">${stored.map(machineCard).join('')}</div>`:''}
-    ${field?`<div class="place-tasks">${tasks.map(r=>`<button class="next-row" data-edit="${r.id}">${badge(r.crop)}<b>${esc(r.work)}</b><small>${r.done?'完了':'今日の作業'}</small>${icon('right',18)}</button>`).join('')||'<p>今日の予定はありません。</p>'}</div>
-    ${last?`<p>前回は${relative(last.date)}、${cropLabel(last.crop)}の${esc(last.work)}${last.qty?`（${amount(last)}）`:''}です。${last.note?`<br>メモ：${esc(last.note)}`:''}</p>`:''}
+    ${tasks.length?`<div class="place-tasks">${tasks.map(taskRow).join('')}</div>`:''}
+    ${working?`<div class="quick" id="quick"></div>`:''}
+    ${field?`${last?`<p>前回は${relative(last.date)}、${cropLabel(last.crop)}の${esc(last.work)}${last.qty?`（${amount(last)}）`:''}です。${last.note?`<br>メモ：${esc(last.note)}`:''}</p>`:''}
     ${shots.length?`<div class="place-photos"><h3>${p.house?'このハウス':'この畑'}の写真</h3><div class="shots">${shotButtons(shots.slice(0,12),'data-place-shot')}</div>${shots.length>12?`<small>ほか${shots.length-12}枚は、写真を開いて「次」で見られます。</small>`:''}</div>`:''}
-    <button class="primary" id="place-plan">${icon('plus',20)}今日ここでやる作業を足す</button>
-    <button class="setting" id="place-log">${icon('check',22)}終わった作業を記録${icon('right')}</button>
+    ${working?'':`<button class="setting" id="place-log">${icon('check',22)}ここでの作業を記録${icon('right')}</button>`}
     <button class="setting" id="place-journal">${icon('book',22)}${p.house?'このハウス':'この畑'}の日誌${icon('right')}</button>`:''}
     <button class="setting" id="place-edit-open">${icon('pen',22)}${field?`名前・${p.house?'使い道':'いつも作る物'}${usualLabel(p)?`<small>${usualLabel(p)}</small>`:''}`:'名前を直す'}${icon('right')}</button>
     ${isDemo()?'<p>自分の畑では、ここからGoogleマップの道案内を開けます。</p>':`<a class="setting" target="_blank" rel="noopener noreferrer" href="${route}">${icon('pin',22)}Googleマップで道案内${icon('right')}</a>`}
@@ -570,9 +573,8 @@ function placeSheet(p) {
   $('.place-photos')?.addEventListener('click',e=>{const b=e.target.closest('[data-place-shot]');if(b)viewPhotos(shots,+b.dataset.nth)});
   $('#place-edit-open').onclick=()=>editPlace(p);
   if(!field)return;
-  const crop=placeFixed(p)||activeCrops.includes(placeCrop(p))?placeCrop(p):p.use==='garden'&&lastGarden()||activeCrops[0];
-  $('#place-plan').onclick=()=>compose({done:false,field:p.name,crop});
-  $('#place-log').onclick=()=>compose({field:p.name,crop});
+  if(working)bindQuick(start||quickStart({place:p}));
+  else $('#place-log').onclick=()=>quickSheet({field:p.name});
   $('#place-journal').onclick=()=>{dialog.close();navigate('journal');filter.field=p.name;render()};
 }
 

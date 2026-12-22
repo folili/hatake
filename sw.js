@@ -1,19 +1,43 @@
 // 版の名前は bundle.cjs が中身から付ける。手で直さない。
-const cacheName = 'hatake-dd03180fda07';
-const files = ['./','./index.html','./early.js','./app.js','./timer.js','./map.js','./photo.js','./machine.js','./style.css','./manifest.webmanifest',
+const cacheName = 'hatake-8ef10e31d903';
+// 畑の3Dの絵は大きいので別に置き、絵が変わったときだけ取り直す。無くても画面は開く。
+const viewName = 'hatake-view-e3eaf85074df';
+const views = ['./assets/grow/negi.webp','./assets/grow/kiwi.webp','./assets/grow/carrot.webp','./assets/grow/onion.webp','./assets/grow/rice.webp','./assets/grow/hakusai.webp',
+  './assets/grow/daikon.webp','./assets/grow/potato.webp','./assets/grow/cabbage.webp','./assets/grow/lettuce.webp','./assets/grow/spinach.webp','./assets/grow/broccoli.webp',
+  './assets/grow/tomato.webp','./assets/grow/nasu.webp','./assets/grow/cucumber.webp','./assets/grow/piman.webp','./assets/grow/satoimo.webp'];
+const files = ['./','./index.html','./early.js','./app.js','./timer.js','./map.js','./photo.js','./machine.js','./quick.js','./style.css','./manifest.webmanifest',
   './assets/mark.svg','./assets/farm.webp','./assets/negi.svg','./assets/kiwi.svg','./assets/carrot.svg','./assets/onion.svg','./assets/rice.svg',
-  './assets/hakusai.svg','./assets/daikon.svg','./assets/potato.svg','./assets/garden.svg','./assets/sprout.svg',
+  './assets/hakusai.svg','./assets/daikon.svg','./assets/potato.svg','./assets/garden.svg','./assets/cabbage.svg','./assets/lettuce.svg','./assets/spinach.svg','./assets/broccoli.svg',
+  './assets/tomato.svg','./assets/nasu.svg','./assets/cucumber.svg','./assets/piman.svg','./assets/satoimo.svg','./assets/stake.svg','./assets/sprout.svg',
   './assets/tractor.svg','./assets/planter.svg','./assets/combine.svg','./assets/tiller.svg','./assets/mower.svg','./assets/sprayer.svg','./assets/truck.svg','./assets/tools.svg',
+  './assets/hoe.svg','./assets/bag.svg','./assets/basket.svg','./assets/carton.svg','./assets/seedling.svg','./assets/weed.svg','./assets/can.svg','./assets/boots.svg','./assets/shears.svg','./assets/rope.svg','./assets/flower.svg','./assets/pick.svg','./assets/seeds.svg','./assets/thin.svg','./assets/harrow.svg','./assets/paddy.svg','./assets/bottle.svg','./assets/sack.svg',
+  './assets/base.svg','./assets/bucket.svg','./assets/bud.svg','./assets/cart.svg','./assets/compost.svg','./assets/crack.svg','./assets/ditch.svg','./assets/drain.svg',
+  './assets/dry.svg','./assets/dryer.svg','./assets/hang.svg','./assets/huller.svg','./assets/levee.svg','./assets/mound.svg','./assets/mulch.svg','./assets/peel.svg',
+  './assets/pollen.svg','./assets/ridge.svg','./assets/rinse.svg','./assets/ripen.svg','./assets/seedpotato.svg','./assets/sort.svg','./assets/sticks.svg','./assets/store.svg',
+  './assets/straw.svg','./assets/sunshears.svg','./assets/tie.svg','./assets/tray.svg','./assets/trim.svg','./assets/unroll.svg','./assets/wash.svg','./assets/wind.svg',
   './assets/icon-180.png','./assets/icon-192.png','./assets/icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(cacheName).then(c => c.addAll(files.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('hatake-') && k !== cacheName)
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('hatake-') && k !== cacheName && k !== viewName)
     .map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 // 電波の弱い畑でもすぐ開くよう、端末に入れた一式を先に使う。新しい版は sw.js の変化で入れ替わる。
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET' || !files.some(f => new URL(f, self.registration.scope).href === e.request.url)) return;
-  e.respondWith(caches.open(cacheName).then(c => c.match(e.request)).then(hit => hit || fetch(e.request)));
+  const listed = list => list.some(f => new URL(f, self.registration.scope).href === e.request.url), view = listed(views);
+  if (e.request.method !== 'GET' || !(view || listed(files))) return;
+  e.respondWith(caches.open(view ? viewName : cacheName).then(async c => {
+    const hit = await c.match(e.request);
+    if (hit) return hit;
+    const answer = await fetch(e.request);
+    if (view && answer.ok) await c.put(e.request, answer.clone()).catch(() => {});
+    return answer;
+  }));
+});
+// 画面が開いたあとで、まだ入っていない3Dの絵を1枚ずつ入れる。
+self.addEventListener('message', e => {
+  if (e.data === 'views') e.waitUntil(caches.open(viewName).then(async c => {
+    for (const f of views) if (!await c.match(f)) await c.add(new Request(f, { cache: 'reload' })).catch(() => {});
+  }));
 });

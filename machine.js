@@ -5,16 +5,16 @@ let machines=[], machineLogs=[], machineSnapshot=null, machineBroken=false;
 const machineKey=()=>storageKey+'machines.'+mode;
 // meter は、機械に付いているメーターの単位。無い機械では、メーターの欄を出さない。
 const machineKinds={
-  tractor:{name:'トラクター',meter:'時間',works:['オイル交換','給油','グリスアップ','爪の交換','フィルター交換','掃除','点検','修理']},
-  planter:{name:'田植機',meter:'時間',works:['オイル交換','給油','グリスアップ','爪の交換','掃除','点検','修理']},
-  combine:{name:'コンバイン',meter:'時間',works:['オイル交換','給油','グリスアップ','刃の交換','ベルト交換','掃除','点検','修理']},
-  tiller:{name:'管理機',meter:'',works:['オイル交換','給油','爪の交換','掃除','点検','修理']},
-  mower:{name:'草刈り機',meter:'',works:['刃の交換','給油','プラグ交換','掃除','点検','修理']},
-  sprayer:{name:'噴霧機',meter:'',works:['洗浄','オイル交換','ノズル交換','ホース交換','点検','修理']},
-  truck:{name:'軽トラ',meter:'km',works:['オイル交換','車検','タイヤ交換','給油','点検','修理']},
-  tools:{name:'そのほか',meter:'',works:['掃除','点検','修理','部品の交換','オイル交換']}
+  tractor:{pic:'assets/tractor.svg',name:'トラクター',meter:'時間',works:['オイル交換','給油','グリスアップ','爪の交換','フィルター交換','掃除','点検','修理']},
+  planter:{pic:'assets/planter.svg',name:'田植機',meter:'時間',works:['オイル交換','給油','グリスアップ','爪の交換','掃除','点検','修理']},
+  combine:{pic:'assets/combine.svg',name:'コンバイン',meter:'時間',works:['オイル交換','給油','グリスアップ','刃の交換','ベルト交換','掃除','点検','修理']},
+  tiller:{pic:'assets/tiller.svg',name:'管理機',meter:'',works:['オイル交換','給油','爪の交換','掃除','点検','修理']},
+  mower:{pic:'assets/mower.svg',name:'草刈り機',meter:'',works:['刃の交換','給油','プラグ交換','掃除','点検','修理']},
+  sprayer:{pic:'assets/sprayer.svg',name:'噴霧機',meter:'',works:['洗浄','オイル交換','ノズル交換','ホース交換','点検','修理']},
+  truck:{pic:'assets/truck.svg',name:'軽トラ',meter:'km',works:['オイル交換','車検','タイヤ交換','給油','点検','修理']},
+  tools:{pic:'assets/tools.svg',name:'そのほか',meter:'',works:['掃除','点検','修理','部品の交換','オイル交換']}
 };
-const machinePic=m=>`<img class="crop-img" src="assets/${m.kind}.svg" alt="">`;
+const machinePic=m=>`<img class="crop-img" src="${machineKinds[m.kind].pic}" alt="">`;
 const meterUnit=m=>machineKinds[m.kind].meter;
 const machineOf=id=>machines.find(m=>m.id===id);
 const daysUntil=s=>Math.round((asDate(s)-asDate(today()))/864e5);
@@ -166,7 +166,7 @@ function machineSheet(m) {
     ${m.note?`<p class="machine-memo">${esc(m.note)}</p>`:''}
     ${m.photos?`<div class="shots" id="machine-photos">${shotButtons(m.photos.map(id=>({id,label:m.name})),'data-own')}</div>`:''}
     ${unit?`<button type="button" class="setting" id="meter-open">${icon('gauge',22)}<span>メーター</span><small>${m.meter?`<b>${fmt(m.meter)}${unit}</b>${m.meterAt?`（${relative(m.meterAt)}）`:''}`:'まだ入れていません'}</small>${icon('right')}</button>`:''}
-    <button type="button" class="primary" id="machine-log">${icon('wrench',20)}整備を記録</button>
+    <div class="machine-part"><h3>した整備を押して記録</h3>${workChips(m,'').replace(/<\/div>$/,`<button type="button" id="machine-log">ほか</button></div>`)}</div>
     <div class="machine-part"><h3>次の時期</h3>${dues.map(x=>dueRow(x,false)).join('')||'<p>決まっていません。</p>'}
       <button type="button" class="link" id="due-new">${icon('plus',18)}次の時期を足す</button></div>
     ${rows.length?`<div class="machine-part"><h3>これまでの整備</h3>${rows.slice(0,8).map(r=>machineLogRow(r,false)).join('')}
@@ -175,6 +175,7 @@ function machineSheet(m) {
   </div>`);
   fillPhotos(dialog);
   $('#machine-log').onclick=()=>editMachineLog(m);
+  dialog.querySelectorAll('.machine-sheet [data-pick]').forEach(b=>{b.onclick=()=>editMachineLog(m,null,{work:b.dataset.pick})});
   $('#due-new').onclick=()=>editDue(m);
   $('#machine-edit').onclick=()=>editMachine(m);
   if(unit)$('#meter-open').onclick=()=>editMeter(m);
