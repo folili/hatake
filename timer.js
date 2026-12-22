@@ -262,10 +262,12 @@ function savePacking(t){
     showTimerError('単価を入れた行の箱数も入力するか、その行を外してください。');return;
   }
   if(!timerEdit&&!writeTimer())return;
-  const record={id:timerEdit?timerEdit.id:identifier(),date:t.date,crop:t.crop,field:t.field.trim(),note:t.note.trim(),
+  const made={id:timerEdit?timerEdit.id:identifier(),date:t.date,crop:t.crop,field:t.field.trim(),note:t.note.trim(),
     work:'箱詰め',qty:'',unit:'箱',done:true,updated:Date.now(),packing:pack};
   const isEdit=!!timerEdit, before=JSON.stringify(timerDraft), savedIn=mode;
-  if(!save(isEdit?entries.map(r=>r.id===record.id?record:r):[...entries,record]))return;
+  const plan=isEdit?undefined:planFor(made), record=closing(plan,made);
+  if(!save(isEdit||plan?entries.map(r=>r.id===record.id?record:r):[...entries,record]))return;
+  finished(plan);
   if(!isEdit){timerDraft=null;writeTimer()}
   const rate=packingTotals(pack).rate;
   navigate('journal');
@@ -274,7 +276,8 @@ function savePacking(t){
   notice(message,'計測に戻る',()=>{
     if(mode!==savedIn||!entries.some(r=>r.id===record.id))return;
     if(timerDraft&&timerInProgress(timerDraft))return notice('次の箱詰めが始まっているので戻せません。日誌から直せます。');
-    if(!save(entries.filter(r=>r.id!==record.id)))return;
+    if(!save(plan?entries.map(r=>r.id===record.id?plan:r):entries.filter(r=>r.id!==record.id)))return;
+    justDone.delete(record.id);
     timerDraft=JSON.parse(before);
     writeTimer();navigate('timer');
   });

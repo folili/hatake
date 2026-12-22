@@ -85,13 +85,15 @@ function fridgeSheet(all=false) {
     </div>`);
   fillPhotos(dialog);
 }
-function fridgeSave(next,row) {
-  if(!save(row?entries.map(r=>r.id===row.id?next:r):[...entries,next]))return;
+function fridgeSave(made,row) {
+  const plan=row?null:planFor(made)||null, next=closing(plan,made), old=row||plan;
+  if(!save(old?entries.map(r=>r.id===old.id?next:r):[...entries,next]))return;
+  finished(plan);
   if(page==='calendar')selected=next.date;
   if(page==='totals')period=next.date;
   if(page==='journal'&&!row){filter=emptyFilters();remember()}
   render();
-  recordSheet(next,{fresh:!row});
+  recordSheet(next,{fresh:!row,before:plan});
 }
 const fridgeEntry=(work,date,stock,more={})=>({id:identifier(),crop:fridgeCrop,field:'',date,work,done:true,qty:'',unit:'kg',note:'',updated:Date.now(),stock,...more});
 // 点検は、押しただけで記録する。気づいたことと写真は、そのあとの画面で足す。

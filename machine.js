@@ -94,6 +94,8 @@ function dueInfo(m,d) {
   return {m,d,over,near,text:words.join('・'),order:over?-1e6:Math.min(days??1e6,left===null?1e6:unit==='km'?left/30:left*2)};
 }
 const machineDues=(list=machines)=>list.flatMap(m=>m.dues.map(d=>dueInfo(m,d))).sort((a,b)=>a.order-b.order);
+// 日にちを決めた整備も、過ぎたら今日の分に数える。
+const datedDues=date=>machineDues().filter(x=>x.d.date&&(x.d.date<today()?today():x.d.date)===date);
 
 // ---- 画面
 function machineCard(m) {
@@ -109,9 +111,9 @@ function machinePanel() {
   return `<section class="panel machine-panel"><div class="panel-top"><h2>${icon('wrench',23)}農機具</h2>
       <button class="link" data-page="machines">整備の記録 ${icon('right',17)}</button></div>${machineGrid()}</section>`;
 }
-// 時期が近い物だけ、ホームのいちばん上で知らせる。
+// 時期が近い物だけ、ホームのいちばん上で知らせる。今日の分は「今日の作業」に出すので、ここには出さない。
 function machineAlert() {
-  const near=machineDues().filter(x=>x.near);
+  const near=machineDues().filter(x=>x.near&&!(x.d.date&&x.d.date<=today()));
   if(!near.length)return '';
   const {m,d,text}=near[0];
   return `<div class="note-bar" id="machine-note"><span>${icon('wrench',19)}${esc(m.name)}の${esc(d.work)}　<b>${text}</b>${near.length>1?`　<span class="nowrap">ほか${near.length-1}件</span>`:''}</span>
@@ -146,7 +148,7 @@ function machineScreen() {
 // カレンダーの、その日の整備と、次の時期。
 const machineDays=()=>{
   const days=new Map(), put=(date,kind,x)=>{if(!days.has(date))days.set(date,{dues:[],logs:[]});days.get(date)[kind].push(x)};
-  for(const x of machineDues())if(x.d.date)put(x.d.date,'dues',x);
+  for(const x of machineDues())if(x.d.date)put(x.d.date<today()?today():x.d.date,'dues',x);
   for(const r of logsOf())put(r.date,'logs',r);
   return days;
 };

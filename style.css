@@ -697,23 +697,37 @@ a.setting { display:flex; align-items:center; color:inherit; text-decoration:non
 .place-help { font-size:14px; line-height:1.7; color:#506356; }
 .sheet-body label.tick { display:flex; align-items:center; gap:10px; min-height:44px; }
 .sheet-body label.tick input { width:24px; height:24px; min-height:0; margin:0; flex:none; accent-color:#297649; }
+/* ホームは、朝・畑・とったあと・夕方の順に上から並べる。パソコンでは地図を右に置く。 */
+.home .morning,.home .day-done { margin-top:20px; }
+.home .no-crops { margin-bottom:20px; }
 @media(min-width:781px) {
-  .home .dashboard { grid-template-rows:auto 1fr; }
-  .map-panel { grid-column:2; grid-row:1; }
-  .home .stack { grid-column:1; grid-row:1 / 3; }
-  .recent { grid-column:2; grid-row:2; }
+  .home .map-panel { grid-column:2; grid-row:1; }
+  .home .tasks { grid-column:1; grid-row:1; }
 }
 @media(max-width:780px) {
-  /* スマホでは、今日行く畑をいちばん先に見せる。 */
-  .home { display:flex; flex-direction:column; }
-  .home .dashboard { display:contents; }
-  .home .map-panel { order:1; margin-top:14px; }
-  .home .board-bar { order:2; margin-top:14px; }
-  .home .crop-row { order:3; }
-  .home .stack { order:4; margin-bottom:16px; }
-  .home .recent { order:5; }
-  .home .no-crops { order:6; }
+  .home .dashboard { gap:16px; }
+  .home .morning,.home .day-done { margin-top:14px; }
+  .home .board-bar { margin-top:18px; }
 }
+.none,.carry { padding:15px 0 13px; font-size:16px; line-height:1.6; color:var(--dim); }
+.carry { padding:11px 0; font-size:15px; border-top:1px solid var(--line); }
+.none+.carry { padding-top:0; border:0; }
+.tomorrow h2 { white-space:nowrap; }
+.tomorrow h2 small { display:block; margin-top:1px; font-size:14px; font-weight:600; line-height:1.4; color:var(--dim); }
+.next-row>small { flex:none; max-width:44%; display:flex; align-items:center; gap:4px; font-size:14px; color:var(--dim); overflow-wrap:anywhere; }
+.day-done { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px 18px; padding-top:14px; padding-bottom:14px; background:#f1f8ee; border-color:#d3e4cf; }
+.day-done b { display:flex; align-items:center; gap:9px; font-size:17px; color:#24603d; }
+.day-done .outline { min-height:44px; font-size:15px; }
+.ship-row { display:flex; align-items:center; gap:13px; min-height:72px; padding:9px 0; }
+.ship-row+.ship-row { border-top:1px solid var(--line); }
+.ship-row .crop-img { width:45px; height:45px; }
+.ship-row>span { flex:1; min-width:0; display:grid; gap:2px; }
+.ship-row b { font-size:17px; color:var(--text); }
+.ship-row small { font-size:14px; color:var(--dim); overflow-wrap:anywhere; }
+.ship-row .outline { flex:none; min-height:46px; font-size:15px; }
+.next-plan { display:flex; flex-wrap:wrap; align-items:center; gap:9px 12px; padding:10px 13px; border-radius:11px; background:#fdf6e0; border:1px solid #eddfb4; }
+.next-plan p { flex:1 1 200px; font-size:15px; line-height:1.6; color:#5d4e22; }
+#record-next>.outline { width:100%; min-height:48px; }
 @media(max-width:430px) {
   .logo { font-size:18px; }
   .logo img { width:30px; height:30px; }
@@ -792,9 +806,6 @@ a.setting { display:flex; align-items:center; color:inherit; text-decoration:non
 #due-note { margin-top:9px; font-size:15px; line-height:1.6; color:#7a4b12; }
 #due-note:empty { display:none; }
 #machine-form .crop-choice span { min-height:78px; font-size:14px; }
-@media(max-width:780px) {
-  .home>.machine-panel { order:7; margin-top:16px; }
-}
 @media(max-width:610px) {
   .machine-grid,.machine-panel.all .machine-grid { grid-template-columns:repeat(auto-fill,minmax(148px,1fr)); }
   .machine-card { padding:7px 8px; gap:8px; }
@@ -950,9 +961,6 @@ dialog.fresh .sheet-title h2 { color:var(--leaf); gap:7px; }
 .fridge-line { display:flex; align-items:center; gap:11px; padding:10px 11px 10px 13px; border:1px solid #cfe0e6; border-radius:14px; background:#f3f9fb; }
 .fridge-line>svg { flex:none; color:#3f86a3; }
 .options .fridge-line p { flex:1; font-size:16px; line-height:1.55; color:var(--text); }
-@media(max-width:780px) {
-  .home>.fridge-panel { order:7; margin-top:16px; }
-}
 @media(max-width:380px) {
   .fridge-count { grid-template-columns:50px minmax(0,1fr) 50px auto; gap:6px; }
   .fridge-head .crop-img { width:64px; height:64px; }
