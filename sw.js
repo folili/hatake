@@ -1,17 +1,18 @@
 // 版の名前は bundle.cjs が中身から付ける。手で直さない。
-const cacheName = 'hatake-9b2e4e235cf3';
+const cacheName = 'hatake-515e63b1a8d0';
 // 畑の3Dの絵は大きいので別に置き、絵が変わったときだけ取り直す。無くても画面は開く。
 const viewName = 'hatake-view-e3eaf85074df';
 const views = ['./assets/grow/negi.webp','./assets/grow/kiwi.webp','./assets/grow/carrot.webp','./assets/grow/onion.webp','./assets/grow/rice.webp','./assets/grow/hakusai.webp',
   './assets/grow/daikon.webp','./assets/grow/potato.webp','./assets/grow/cabbage.webp','./assets/grow/lettuce.webp','./assets/grow/spinach.webp','./assets/grow/broccoli.webp',
   './assets/grow/tomato.webp','./assets/grow/nasu.webp','./assets/grow/cucumber.webp','./assets/grow/piman.webp','./assets/grow/satoimo.webp'];
-const files = ['./','./index.html','./early.js','./app.js','./timer.js','./map.js','./photo.js','./machine.js','./fridge.js','./quick.js','./style.css','./manifest.webmanifest',
+const files = ['./','./index.html','./early.js','./app.js','./timer.js','./map.js','./photo.js','./machine.js','./fridge.js','./signs.js','./quick.js','./look.js','./walk.js','./style.css','./manifest.webmanifest',
   './assets/mark.svg','./assets/farm.webp','./assets/negi.svg','./assets/kiwi.svg','./assets/carrot.svg','./assets/onion.svg','./assets/rice.svg',
   './assets/hakusai.svg','./assets/daikon.svg','./assets/potato.svg','./assets/garden.svg','./assets/cabbage.svg','./assets/lettuce.svg','./assets/spinach.svg','./assets/broccoli.svg',
   './assets/tomato.svg','./assets/nasu.svg','./assets/cucumber.svg','./assets/piman.svg','./assets/satoimo.svg','./assets/stake.svg','./assets/sprout.svg',
   './assets/tractor.svg','./assets/planter.svg','./assets/combine.svg','./assets/tiller.svg','./assets/mower.svg','./assets/sprayer.svg','./assets/truck.svg','./assets/tools.svg',
   './assets/hoe.svg','./assets/bag.svg','./assets/basket.svg','./assets/carton.svg','./assets/seedling.svg','./assets/weed.svg','./assets/can.svg','./assets/boots.svg','./assets/shears.svg','./assets/rope.svg','./assets/flower.svg','./assets/pick.svg','./assets/seeds.svg','./assets/thin.svg','./assets/harrow.svg','./assets/paddy.svg','./assets/bottle.svg','./assets/sack.svg',
   './assets/fridge.svg','./assets/eat.svg','./assets/discard.svg','./assets/inspect.svg','./assets/tally.svg',
+  './assets/weeds.svg','./assets/parched.svg','./assets/puddle.svg','./assets/bug.svg','./assets/sick.svg',
   './assets/base.svg','./assets/bucket.svg','./assets/bud.svg','./assets/cart.svg','./assets/compost.svg','./assets/crack.svg','./assets/ditch.svg','./assets/drain.svg',
   './assets/dry.svg','./assets/dryer.svg','./assets/hang.svg','./assets/huller.svg','./assets/levee.svg','./assets/mound.svg','./assets/mulch.svg','./assets/peel.svg',
   './assets/pollen.svg','./assets/ridge.svg','./assets/rinse.svg','./assets/ripen.svg','./assets/seedpotato.svg','./assets/sort.svg','./assets/sticks.svg','./assets/store.svg',

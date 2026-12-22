@@ -76,6 +76,7 @@ function seasonWorks(crop,date,field,done=true) {
   const near=new Set([...nursery,...around.map(r=>r.work)]), habit=new Set(around.filter(r=>daysFrom(r.date,date)>300).map(r=>r.work));
   const months=w=>Object.hasOwn(year,w)?year[w]:[], inSeason=w=>!months(w).length||months(w).includes(month);
   const planned=new Set(entries.filter(r=>done&&!r.done&&r.crop===crop&&r.date<=date&&!stale(r)&&(!r.field||!field||postWorks.has(r.work)||plain(r.field)===plain(field))).map(r=>r.work));
+  const noted=new Set(field?signsOf({name:field}).map(s=>signWorks(s).find(w=>all.includes(w))):[]);
   const state=fieldState(crop,field,date), pace=state&&workPace(crop), tags=new Map(), low=9;
   const ago=w=>{const r=state.cycle.find(r=>r.work===w);return r?daysFrom(r.date,date):Infinity};
   // 植える前の作業は、終わった所より先の物を上にする。
@@ -88,6 +89,7 @@ function seasonWorks(crop,date,field,done=true) {
   const picked=[...near].some(w=>totalKind(w)==='収穫'), young=state?.stage==='grow'&&state.days!==null&&!picked;
   const rank=w=>{
     if(planned.has(w)){tags.set(w,'予定');return 0}
+    if(noted.has(w)){tags.set(w,'メモ');return .5}
     if(postWorks.has(w)&&(near.has(w)||!young))return near.has(w)||picked?1:inSeason(w)?2:low;
     if(!state)return near.has(w)?1:inSeason(w)?2:low;
     const kind=workStage(crop,w), {stage,days}=state, since=ago(w), season=inSeason(w)||habit.has(w), [first,every,until=Infinity]=pace(w);

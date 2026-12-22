@@ -767,6 +767,69 @@ a.setting { display:flex; align-items:center; color:inherit; text-decoration:non
 .viewer-foot button { min-height:50px; padding:0 18px; border-radius:12px; background:#ffffff1f; font-size:17px; }
 #viewer button:focus-visible { outline-color:#fff; }
 
+/* 畑の中を見る3D */
+.place-ways { display:flex; gap:9px; }
+.place-ways button { flex:1 1 0; min-width:0; display:flex; align-items:center; justify-content:center; gap:9px; min-height:60px; padding:8px 10px; border-radius:14px; border:1px solid var(--leaf); background:var(--leaf); color:#fff; font-size:18px; font-weight:700; line-height:1.25; }
+.place-ways #sign-open { background:#fff; color:var(--leaf); }
+.place-ways #sign-open[aria-expanded=true] { background:#eaf5e9; box-shadow:inset 0 0 0 1px var(--leaf); }
+.place-ways span { min-width:0; word-break:keep-all; overflow-wrap:anywhere; }
+.signs:not([hidden]) { display:grid; gap:12px; padding-bottom:16px; border-bottom:1px solid #dfe7dd; }
+.signs h3 { margin:2px 0 0; font-size:16px; }
+.signs .sign-tiles { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.sign-tiles button[aria-pressed=true] { border-color:#d98a2b; background:#fff3dc; box-shadow:inset 0 0 0 2px #d98a2b; }
+.sign-tiles button[aria-pressed=true] i { background:#c06a14; }
+.sign-tiles button[aria-expanded] { color:var(--leaf); }
+.sign-write { display:flex; gap:9px; }
+.sign-write input { flex:1; min-width:0; margin:0; }
+.sign-write button { flex:none; }
+.sign-list { display:grid; }
+.sign-row { min-height:62px; }
+.sign-row .link { flex:none; max-width:46%; font-size:15px; text-align:right; }
+.sign-row small svg { display:inline-block; vertical-align:-2px; margin-right:2px; }
+.signs .link.center { margin:0 auto; min-height:44px; }
+.sign-pic,.ship-row>.sign-pic { flex:none; display:grid; place-items:center; width:45px; height:45px; color:var(--leaf); }
+.sign-pic img { width:45px; height:45px; }
+.sign-tags { display:flex; flex-wrap:wrap; gap:7px; }
+.sign-tags:empty { display:none; }
+.sign-tags span { padding:5px 13px; border-radius:16px; background:#fff0d6; color:#8a4d0b; font-size:15px; font-weight:650; }
+.sign-panel { margin:18px 0; }
+.map-sign circle { fill:#f5b93a; stroke:#fff; stroke-width:1.8; }
+.map-sign path { fill:none; stroke:#5b3503; stroke-width:2.6; stroke-linecap:round; }
+.plan-days { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.plan-days button,.sheet-body .plan-days .chip-date { display:grid; place-content:center; justify-items:center; gap:2px; min-height:74px; border:1px solid #d5dfd4; border-radius:14px; background:#fbfdf9; font-size:18px; }
+.plan-days b { color:var(--text); font-size:19px; }
+.plan-days small { color:var(--dim); font-size:15px; }
+#walk { width:100vw; height:100vh; height:100dvh; max-width:none; max-height:none; margin:0; border-radius:0; background:#b9d2e2; color:#fff; overflow:hidden; }
+#walk canvas { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; outline:none; cursor:grab; }
+#walk canvas:active { cursor:grabbing; }
+.walk-top { position:absolute; inset:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:calc(env(safe-area-inset-top) + 8px) 10px 22px 16px; background:linear-gradient(#0f1e16b8,#0f1e1600); pointer-events:none; }
+.walk-top p { font-size:22px; font-weight:750; overflow-wrap:anywhere; text-shadow:0 1px 5px #0009; }
+.walk-top small { margin-left:12px; color:#fff; font-size:17px; font-weight:600; }
+.walk-top .icon-btn { flex:none; min-width:52px; min-height:52px; background:#12241bb0; color:#fff; pointer-events:auto; }
+.walk-map { position:absolute; top:calc(env(safe-area-inset-top) + 72px); left:12px; width:96px; height:96px; border-radius:14px; overflow:hidden; background:#eef1e2; box-shadow:0 2px 10px #0005; pointer-events:none; }
+.walk-map:empty { display:none; }
+.walk-map svg { display:block; width:100%; height:100%; }
+.walk-map .land { fill:#dfe3cb; } .walk-map .built { fill:#b3aea2; } .walk-map .own { fill:#a9c56f; stroke:#53742f; stroke-width:.6; }
+.walk-map .cone { fill:#e2571e66; } .walk-map circle { fill:#e2571e; stroke:#fff; stroke-width:.7; }
+.walk-next button { position:absolute; top:0; left:0; display:flex; align-items:center; gap:4px; min-height:48px; padding:0 12px 0 16px; border-radius:24px; background:#fffffff0; color:#1d4a30; font-size:18px; font-weight:700; white-space:nowrap; box-shadow:0 2px 10px #0005; }
+.walk-next button[hidden] { display:none; }
+.walk-note { position:absolute; left:50%; bottom:calc(env(safe-area-inset-bottom) + 200px); transform:translateX(-50%); white-space:pre-line; width:max-content; max-width:calc(100% - 32px); padding:11px 18px; border-radius:14px; background:#12241be0; font-size:18px; font-weight:600; text-align:center; text-wrap:balance; pointer-events:none; }
+.walk-note[hidden] { display:none; }
+.walk-steps { position:absolute; inset:auto 0 0; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; max-width:620px; margin:0 auto; padding:8px 8px calc(env(safe-area-inset-bottom) + 10px); }
+.walk-steps button { position:relative; min-height:62px; padding:4px 2px; border-radius:12px; background:#12241bb8; color:#fff; font-size:16px; font-weight:650; line-height:1.25; word-break:keep-all; }
+.walk-steps button[aria-pressed=true] { background:#fff; color:#1d4a30; }
+.walk-steps em { position:absolute; top:-9px; left:50%; transform:translateX(-50%); padding:1px 9px; border-radius:9px; background:#e2571e; color:#fff; font-size:13px; font-style:normal; }
+#walk button:focus-visible { outline-color:#ffb13b; }
+.walk-memo { position:absolute; top:calc(env(safe-area-inset-top) + 72px); right:10px; display:flex; align-items:center; gap:7px; min-height:52px; padding:0 16px 0 13px; border-radius:26px; background:#12241bb8; color:#fff; font-size:18px; font-weight:700; }
+.walk-memo[hidden] { display:none; }
+.walk-tags { position:absolute; top:calc(env(safe-area-inset-top) + 178px); left:12px; display:grid; justify-items:start; gap:6px; margin:0; pointer-events:none; }
+.walk-tags span { padding:5px 13px; border-radius:16px; background:#fff0d6f2; color:#8a4d0b; font-size:16px; font-weight:700; }
+.walk-panel { position:absolute; inset:auto 0 0; max-width:620px; max-height:56%; margin:0 auto; overflow:auto; overscroll-behavior:contain; padding:10px 14px calc(env(safe-area-inset-bottom) + 14px); border-radius:20px 20px 0 0; background:var(--bg); color:var(--text); box-shadow:0 -6px 24px #0005; }
+.walk-panel[hidden] { display:none; }
+.walk-panel .signs { padding:0; border:0; }
+.walk-panel-top { display:flex; align-items:center; justify-content:space-between; font-size:19px; }
+.walk-panel-top .link { min-height:48px; padding:0 6px; font-size:17px; }
+
 /* 農機具 */
 .machine-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(164px,1fr)); gap:9px; }
 .machine-panel .machine-grid { padding:2px 0 14px; }

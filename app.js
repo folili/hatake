@@ -90,6 +90,7 @@ const icons = {
   book:'<path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/>',
   chart:'<rect x="3" y="12" width="4" height="9" rx="1"/><rect x="10" y="4" width="4" height="17" rx="1"/><rect x="17" y="8" width="4" height="13" rx="1"/>',
   gear:'<path d="m10 2-.7 2.3-2 1.1L5 5 3 8.5l1.6 1.8v3.4L3 15.5 5 19l2.3-.4 2 1.1L10 22h4l.7-2.3 2-1.1 2.3.4 2-3.5-1.6-1.8v-3.4L21 8.5 19 5l-2.3.4-2-1.1L14 2z"/><circle cx="12" cy="12" r="3.5"/>',
+  eye:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/>',
   plus:'<path d="M5 12h14M12 5v14"/>', minus:'<path d="M5 12h14"/>', text:'<path d="M3 19 8.5 5 14 19M5 14.5h7M15 19l3-8 3 8m-5-2.5h4"/>', close:'<path d="m6 6 12 12M6 18 18 6"/>',
   right:'<path d="m9 6 6 6-6 6"/>', left:'<path d="m15 6-6 6 6 6"/>', down:'<path d="m6 9 6 6 6-6"/>',
   pin:'<path d="M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/>',
@@ -367,10 +368,11 @@ function loadData() {
   }
   loadPlaces();
   loadMachines();
+  loadSigns();
   readTimer();
 }
 function staleData(){
-  return localStorage.getItem(placesKey())!==placesSnapshot||localStorage.getItem(machineKey())!==machineSnapshot||localStorage.getItem(storageKey+mode)!==snapshot||localStorage.getItem(boardKey())!==boardSnapshot||
+  return localStorage.getItem(placesKey())!==placesSnapshot||localStorage.getItem(machineKey())!==machineSnapshot||localStorage.getItem(signKey())!==signSnapshot||localStorage.getItem(storageKey+mode)!==snapshot||localStorage.getItem(boardKey())!==boardSnapshot||
     (localStorage.getItem(storageKey+'mode')||'demo')!==mode;
 }
 function save(rows,config=null) {
@@ -438,6 +440,7 @@ function remember() {
 window.addEventListener('popstate',e=>{
   const next=e.state?.page||(location.hash==='#timer'?'timer':'home');
   if(viewer.open)viewer.close();
+  if(walker.open)walker.close();
   if(dialog.open)dialog.close();
   timerEdit=null;
   page=Object.hasOwn(pages,next)?next:'home';
@@ -686,7 +689,7 @@ function homeScreen() {
   const {main,garden}=cropGroups(activeCrops), cards=garden.length?[...main,'garden']:main;
   // 1日の順に並べる。朝＝今日の畑と作業、畑で＝記録、とったあと＝出荷と冷蔵庫、夕方＝今日やったことと明日、最後にたまに見る物。
   return `${head}${foldDay&&dayFinished()?foldedDay():`<div class="dashboard morning">${mapPanel()}${taskList(t,true)}</div>`}
-  ${bar}<div class="crop-row" style="--columns:${cropColumns(cards.length)}" aria-label="作物を選んで記録">${cards.map(k=>{
+  ${signPanel()}  ${bar}<div class="crop-row" style="--columns:${cropColumns(cards.length)}" aria-label="作物を選んで記録">${cards.map(k=>{
     const last=records.find(r=>inCrop(r.crop,k));
     return `<button type="button" class="crop-card ${tone(k)}" data-crop="${k}">${pic(k)}
       <span><b>${k==='garden'?'家庭菜園':cropLabel(k)}</b><small>${last?`${relative(last.date)}　${k==='garden'?cropLabel(last.crop):esc(mates(last).length>1?mates(last)[0].work+'など':last.work)}`:k==='garden'?`${cropLabel(garden[0])}など${garden.length}種類`:'まだ記録なし'}</small></span>
@@ -731,8 +734,8 @@ function filteredLogs() {
     [r.work,r.field,r.note,crops[r.crop].name,r.packing?sizeList(r.packing):'',r.supply?supplyText(r.supply):'',stockText(r)].some(s=>s.toLowerCase().includes(needle)));
 }
 function journalResults() {
-  const list=filteredLogs();
-  if (!list.length) return `<div class="panel">${logs().length?empty('該当する記録はありません','絞り込み条件を変更してください。'):empty('まだ記録はありません','「作業を記録」から追加できます。')}</div>`;
+  const list=filteredLogs(), memos=filteredSigns();
+  if (!list.length&&!memos.length) return `<div class="panel">${logs().length?empty('該当する記録はありません','絞り込み条件を変更してください。'):empty('まだ記録はありません','「作業を記録」から追加できます。')}</div>`;
   // 検索に片方だけ当たっても、一緒にした作業は1行で出す。
   const groups = new Map(), whole=new Map(bundles(logs()).flatMap(rows=>rows.map(r=>[r.id,rows])));
   for (const r of new Set(list.map(r=>whole.get(r.id)))) {
@@ -740,8 +743,10 @@ function journalResults() {
     if(!groups.has(m)) groups.set(m,[]);
     groups.get(m).push(r);
   }
-  return [...groups].map(([m,rows])=>`<section class="panel month-panel"><div class="panel-top"><h2>${monthName(m)}</h2><span>${rows.length}件</span></div>
-    ${rows.map(r=>recentRow(r,true)).join('')}</section>`).join('');
+  // 畑のメモも、日付の順に作業の間へ入れる。
+  for(const s of memos){const m=s.date.slice(0,7);groups.set(m,[...groups.get(m)||[],[s]])}
+  return [...groups].sort((a,b)=>b[0].localeCompare(a[0])).map(([m,rows])=>`<section class="panel month-panel"><div class="panel-top"><h2>${monthName(m)}</h2><span>${rows.length}件</span></div>
+    ${(memos.length?rows.sort((a,b)=>byDate(a[0],b[0])):rows).map(r=>r[0].kind?signLog(r[0]):recentRow(r,true)).join('')}</section>`).join('');
 }
 function pager(date,year=false) {
   return `<div class="pager">
@@ -1019,7 +1024,7 @@ let packingBackup=false;
 async function saveBackup() {
   if(packingBackup)return;
   const data={type:'hatake-v1',mode,entries,board,...(placesBroken?{}:{places:{list:places,around:placesAround,credit:placesCredit}}),
-    ...(machineBroken?{}:{machines:{list:machines,logs:machineLogs}})};
+    ...(machineBroken?{}:{machines:{list:machines,logs:machineLogs}}),...(signBroken?{}:{signs})};
   const names=photoNames([...entries.map(r=>({...r,where:r.field})),...machineLogs.map(r=>({...r,where:machineOf(r.machine).name})),
     ...machines.map(m=>({date:'農機具',where:m.name,work:'',photos:m.photos}))]), count=Object.keys(names).length;
   if(count){
@@ -1065,7 +1070,7 @@ function settings() {
       if(data.mode!==mode) {notice(`このファイルは「${data.mode==='own'?'自分の畑':'お試し'}」用です。先に切り替えてください。`);return}
       const restored=buildBoard(data.board===undefined?board:data.board);
       const replacement=validated(data.entries,restored.keys);
-      const map=data.places===undefined?null:checkPlaces(data.places), tools=data.machines===undefined?null:checkMachines(data.machines), shots=checkPhotoNames(data.photos,box);
+      const map=data.places===undefined?null:checkPlaces(data.places), tools=data.machines===undefined?null:checkMachines(data.machines), seen=data.signs===undefined?null:checkSigns(data.signs), shots=checkPhotoNames(data.photos,box);
       if(timerDraft&&!restored.keys.includes(timerDraft.crop)&&timerInProgress(timerDraft)){
         notice('入力中の箱詰めを保存してから復元してください。');return;
       }
@@ -1084,6 +1089,7 @@ function settings() {
         if(!save(replacement,restored))return;
         if(map&&!placesBroken)savePlaces(map.list,map.around,map.credit);
         if(tools&&!machineBroken)saveMachines(tools.list,tools.logs);
+        if(seen&&!signBroken)saveSigns(seen);
         if(timerDraft&&!cropKeys.includes(timerDraft.crop)){timerDraft=null;writeTimer()}
         dialog.close();navigate('home');notice('復元しました');
       });
@@ -1123,14 +1129,14 @@ function saveCsv(lines,filename) {
   }
   download('\uFEFF'+lines.map(line=>line.map(cell).join(',')).join('\r\n'),filename,'text/csv;charset=utf-8');
 }
-function csv(rows) {
-  if(!rows.length) {notice('保存する記録がありません。');return}
+function csv(rows,memos=[]) {
+  if(!rows.length&&!memos.length) {notice('保存する記録がありません。');return}
   const data=[['日付','作物','畑','作業','数量','単位','メモ','作業秒数','サイズ別内訳','売上換算額（円）','時給換算（円・売上ベース）','薬・肥料','倍率','使った量','冷蔵庫の出し入れ'],...rows.map(r=>{
     const p=r.packing, sums=p?packingTotals(p):null, s=r.done?stockOf(r):null;
     return [r.date,crops[r.crop].name,r.field,r.work,sums?sums.boxes:r.qty,sums?'箱':r.qty?r.unit:'',r.note,
       p?p.seconds:'',p?sizeList(p):'',sums?sums.revenue:'',sums?Math.round(sums.rate):'',
       r.supply?.name||'',r.supply?.rate||'',r.supply?.amount||'',s?.qty?`${{in:'入れた',out:'出した',count:'数え直し'}[s.dir]} ${s.qty} ${s.unit}`:''];
-  })];
+  }),...memos.map(s=>[s.date,crops[s.crop]?.name||'',s.field,'メモ','','',signText(s),...Array(8).fill('')])];
   saveCsv(data,'作業日誌.csv');
 }
 function toggle(row) {
@@ -1204,8 +1210,8 @@ document.addEventListener('click',e=>{
     case 'manage-crops': manageCrops();break;
     case 'mode': switchMode();break;
     case 'close': dialog.close();break;
-    case 'csv': csv(filteredLogs());break;
-    case 'allcsv': csv(logs());break;
+    case 'csv': csv(filteredLogs(),filteredSigns());break;
+    case 'allcsv': csv(logs(),[...signs].sort(byDate));break;
     case 'places': managePlaces();break;
     case 'own-map': switchMode(true);break;
     case 'install': installGuide();break;
@@ -1220,6 +1226,7 @@ document.addEventListener('click',e=>{
         if(!save(samples(),buildBoard(defaultBoard())))return;
         localStorage.removeItem(placesKey());loadPlaces();
         localStorage.removeItem(machineKey());loadMachines();
+        localStorage.removeItem(signKey());loadSigns();
         timerEdit=null;timerDraft=null;writeTimer();
         dialog.close();navigate('home');notice('見本を作り直しました');
       });

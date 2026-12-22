@@ -299,6 +299,9 @@ function taskMark(tasks,x,y) {
   return tasks.length?`<g class="map-mark"><circle cx="${x}" cy="${y}" r="11.5"/>${left?`<text x="${x}" y="${(+y+5).toFixed(1)}">${left}</text>`:
     `<path transform="translate(${(x-7.5).toFixed(1)} ${(y-7.5).toFixed(1)}) scale(.62)" d="m4.5 12.5 5 5L20 6.5"/>`}</g>`:'';
 }
+// 片づいていないメモがある畑には「！」を付ける。
+const signMark=(p,x,y)=>signsOf(p).length?`<g class="map-sign"><circle cx="${x}" cy="${y}" r="9.5"/><path d="M${x} ${(+y-5).toFixed(1)}v5.6m0 3.6v.4"/></g>`:'';
+const signWords=p=>signsOf(p).map(s=>' '+signText(s)).join('');
 const taskState=tasks=>tasks.length?tasks.some(r=>!r.done)?'today':'finished':'';
 function buildingShape({p,ring,x,y,label},i) {
   return `<g class="map-home" data-place="${i}" role="button" tabindex="0" aria-label="${esc(p.name)}"><path class="building" d="${mapPath(ring)}"/>
@@ -333,12 +336,12 @@ function fieldShape({p,ring,x,y,seen=ring,near=false},i,right=mapWidth) {
   // 絵が入らない小さい畑では、件数の丸を右横へ出して、自分と隣の畑の名前を隠さない。
   const bx=Math.min(right-13,b[2]+(picture?-3:9)).toFixed(1), by=(picture?Math.max(13,b[1]+5):y).toFixed(1);
   return `<g class="map-field ${taskState(tasks)}${more?' close':''}" data-place="${i}" role="button" tabindex="0"
-    aria-label="${esc(p.name)} ${p.use?usesOf(p)[p.use][0]+' ':''}${taskWords(tasks)}">
+    aria-label="${esc(p.name)} ${p.use?usesOf(p)[p.use][0]+' ':''}${taskWords(tasks)}${esc(signWords(p))}">
     <path d="${d}" fill="${fieldColor(p)}"/>${p.use==='rest'?'':`<pattern id="rows-${i}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="translate(${ring[0].map(n=>n.toFixed(1)).join(' ')}) rotate(${furrow(ring)})"><path d="M0 3.5H7" stroke="#fff" stroke-opacity=".42" stroke-width="2.2"/></pattern>
     <path d="${d}" fill="url(#rows-${i})"/>`}<path class="ground" d="${d}" fill="none"/>
     ${picture&&named?`<image href="${pictures[crop]||'assets/sprout.svg'}" x="${(x-size/2).toFixed(1)}" y="${(top-1).toFixed(1)}" width="${size.toFixed(1)}" height="${size.toFixed(1)}"/>`:''}
     ${named?`<text x="${x.toFixed(1)}" y="${base.toFixed(1)}">${shortName(p.name)}</text>${detailText(lines,x,base+16)}`:''}
-    ${taskMark(tasks,bx,by)}</g>`;
+    ${taskMark(tasks,bx,by)}${signMark(p,Math.max(11,b[0]+4).toFixed(1),Math.max(11,b[1]+5).toFixed(1))}</g>`;
 }
 // 離れた畑の小さい地図。家から見た向きと道のりの目安（まっすぐ測った長さ）を上に書く。
 function farMap(groups,main) {
@@ -372,11 +375,11 @@ function houseShape({p,ring,x,y,seen=ring,near=false},i) {
   if(!flatName&&cells.length*10>room)cells=[...cells.slice(0,Math.max(1,Math.floor(room/10)-1)),'︙'];
   const size=flatName?13:Math.min(14.5,Math.max(10,room/cells.length)), tall=cells.length*size, top=(b[1]+b[3]+lid)/2-(tall+more+(mark&&h>54?18:0))/2;
   return `<g class="map-field glass ${taskState(tasks)}" data-place="${i}" role="button" tabindex="0"
-    aria-label="${esc(p.name)} ${p.use?houseUses[p.use][0]+' ':''}${taskWords(tasks)}">
+    aria-label="${esc(p.name)} ${p.use?houseUses[p.use][0]+' ':''}${taskWords(tasks)}${esc(signWords(p))}">
     <path class="ground" d="${mapPath(ring)}" fill="${houseColor(p)}"/>
     ${named?`<text style="font-size:${(size*.93).toFixed(1)}px">${cells.map((c,n)=>`<tspan x="${x.toFixed(1)}" y="${(top+size*(n+.86)).toFixed(1)}">${flatName?c:esc(c)}</tspan>`).join('')}</text>${detailText(lines,x,top+tall+12)}`:''}
     ${mark&&h>54?`<g transform="translate(${(x-8).toFixed(1)} ${(top+tall+more+2).toFixed(1)}) scale(.667)">${mark}</g>`:''}
-    ${taskMark(tasks,x.toFixed(1),Math.max(13,b[1]-7).toFixed(1))}</g>`;
+    ${taskMark(tasks,x.toFixed(1),Math.max(13,b[1]-7).toFixed(1))}${signMark(p,x.toFixed(1),(b[3]+3).toFixed(1))}</g>`;
 }
 // 地図の中身。指で動かすたびに、ここだけを描き直す。
 let mapBase=null;
@@ -551,7 +554,7 @@ function mapPanel() {
 
 const usualLabel=p=>p.use?usesOf(p)[p.use][0]:placeFixed(p)?cropLabel(placeFixed(p)):'';
 // ---- 畑を押したとき
-function placeSheet(p,start=null) {
+function placeSheet(p,start=null,noting=false) {
   const tasks=placeTasks(p), last=logs().filter(r=>inPlace(r,p)&&r.date<today())[0];
   // 道具置き場と休耕地では、作業の絵は並べず、押したら出す。
   const field=p.kind==='field', working=field&&!['store','rest'].includes(p.use)&&activeCrops.length>0, stored=machines.filter(m=>m.place&&plain(m.place)===plain(p.name));
@@ -559,6 +562,8 @@ function placeSheet(p,start=null) {
   const shots=field?logs().filter(r=>r.photos&&inPlace(r,p)).flatMap(r=>r.photos.map(id=>({id,label:photoLabel(r)}))):[];
   const route=`https://www.google.com/maps/dir/?api=1&destination=${p.at.join('%2C')}`;
   sheet(`${esc(p.name)}${isDemo()?'<small>お試し</small>':''}`,`<div class="sheet-body options">
+    ${field?`<div class="place-ways">${walkable(p)?`<button type="button" id="walk-open">${icon('eye',26)}<span>畑の中を<wbr>見る</span></button>`:''}<button type="button" id="sign-open" aria-expanded="${noting}">${icon('pen',24)}<span>様子を<wbr>メモ</span></button></div>
+    <section class="signs" aria-label="様子をメモ" ${noting?'':'hidden'}></section><p class="sign-tags"></p>`:''}
     ${stored.length?`<div class="machine-grid" role="group" aria-label="置いてある農機具">${stored.map(machineCard).join('')}</div>`:''}
     ${tasks.length?`<div class="place-tasks">${bundles(tasks).map(([r])=>taskRow(mates(r))).join('')}</div>`:''}
     ${working?`<div class="quick" id="quick"></div>`:''}
@@ -573,6 +578,10 @@ function placeSheet(p,start=null) {
   $('.place-photos')?.addEventListener('click',e=>{const b=e.target.closest('[data-place-shot]');if(b)viewPhotos(shots,+b.dataset.nth)});
   $('#place-edit-open').onclick=()=>editPlace(p);
   if(!field)return;
+  if(walkable(p))$('#walk-open').onclick=()=>openWalk(p);
+  const memo=$('#sheet .signs'), tags=()=>{$('.sign-tags').innerHTML=memo.hidden?signsOf(p).map(s=>`<span>${esc(signText(s))}</span>`).join(''):''};
+  bindSigns(memo,p);tags();
+  $('#sign-open').onclick=e=>{memo.hidden=!memo.hidden;e.currentTarget.setAttribute('aria-expanded',!memo.hidden);tags()};
   if(working)bindQuick(start||quickStart({place:p}));
   else $('#place-log').onclick=()=>quickSheet({field:p.name});
   $('#place-journal').onclick=()=>{dialog.close();navigate('journal');filter.field=p.name;render()};
@@ -606,6 +615,7 @@ function editPlace(p,back=null) {
     const unused=timerDraft&&!timerInProgress(timerDraft);
     if((moved||config)&&!save(rows,config))return;
     if(!savePlaces(places.map(x=>x===p?{...x,name,crop,use}:x))){if(moved)save(before);return}
+    if(field&&name!==p.name&&signs.some(s=>inPlace(s,p)))saveSigns(signs.map(s=>inPlace(s,p)?{...s,field:name}:s));
     if(name!==p.name&&machines.some(m=>m.place&&plain(m.place)===plain(p.name)))saveMachines(machines.map(m=>m.place&&plain(m.place)===plain(p.name)?{...m,place:name}:m));
     for(const t of [timerDraft,timerEdit])if(t&&field&&inPlace(t,p))t.field=name;
     if(unused)timerDraft=null;
