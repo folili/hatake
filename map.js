@@ -615,6 +615,7 @@ function placeSheet(p,start=null,noting=false) {
     ${field?`${last?`<p>前回は${relative(last.date)}、${cropLabel(last.crop)}の${esc(workNames(mates(last)))}${last.qty?`（${amount(last)}）`:''}です。${last.note?`<br>メモ：${esc(last.note)}`:''}</p>`:''}
     ${shots.length?`<div class="place-photos"><h3>${p.house?'このハウス':'この畑'}の写真</h3><div class="shots">${shotButtons(shots.slice(0,12),'data-place-shot')}</div>${shots.length>12?`<small>ほか${shots.length-12}枚は、写真を開いて「次」で見られます。</small>`:''}</div>`:''}
     ${working?'':`<button class="setting" id="place-log">${icon('check',22)}ここでの作業を記録${icon('right')}</button>`}
+    ${yearPlace(p)?`<button class="setting" id="place-year">${icon('calendar',22)}1年の予定${yearNext(p)?`<small>次は${md(yearNext(p).date)}　${esc(yearNext(p).work)}</small>`:''}${icon('right')}</button>`:''}
     <button class="setting" id="place-journal">${icon('book',22)}${p.house?'このハウス':'この畑'}の日誌${icon('right')}</button>`:''}
     <button class="setting" id="place-edit-open">${icon('pen',22)}${field?`名前・${p.house?'使い道':'いつも作る物'}${usualLabel(p)?`<small>${usualLabel(p)}</small>`:''}`:'名前を直す'}${icon('right')}</button>
     ${isDemo()?'<p>自分の畑では、ここからGoogleマップの道案内を開けます。</p>':`<a class="setting" target="_blank" rel="noopener noreferrer" href="${route}">${icon('pin',22)}Googleマップで道案内${icon('right')}</a>`}
@@ -629,10 +630,21 @@ function placeSheet(p,start=null,noting=false) {
   $('#sign-open').onclick=e=>{memo.hidden=!memo.hidden;e.currentTarget.setAttribute('aria-expanded',!memo.hidden);tags()};
   if(working)bindQuick(start||quickStart({place:p}));
   else $('#place-log').onclick=()=>quickSheet({field:p.name});
+  if(yearPlace(p))$('#place-year').onclick=()=>yearSheet(p);
   $('#place-journal').onclick=()=>{dialog.close();navigate('journal');filter.field=p.name;render()};
 }
 
 // ---- 名前と、いつも作る物を決める
+// 使い道の絵と、決めたあとの知らせ。
+const useImage=k=>k==='nursery'?pic(''):k==='garden'?pic(k):icon(k==='rest'?'grass':'box',32);
+const settledNote=(p,name,crop,use)=>use?`「${name}」を${usesOf(p)[use][0]}に決めました`:p.house&&!crop?`「${name}」は使い道を決めないハウスにしました`:crop?`「${name}」の作物を${crops[crop].name}に決めました`:`「${name}」は作物を決めない畑にしました`;
+// 作物か使い道だけを変える。picked＝作物の記号か、頭に「:」を付けた使い道。記録は変えない。変えたあとの場所を返す。
+function settlePlace(p,picked) {
+  const use=picked[0]===':'?picked.slice(1):'', crop=use?'':picked, config=crop&&!activeCrops.includes(crop)?buildBoard({...board,active:[...activeCrops,crop]}):null;
+  if(config&&!save(entries,config)||!savePlaces(places.map(x=>x===p?{...x,crop,use}:x)))return null;
+  render();
+  return places.find(x=>x.name===p.name);
+}
 function editPlace(p,back=null) {
   // ハウスの使い道は、作物の記号とぶつからないよう頭に「:」を付けて選ぶ。
   const field=p.kind==='field', fixed=p.use?':'+p.use:placeFixed(p), uses=Object.entries(usesOf(p)), options=cropKeys.filter(k=>!isGarden(k)||k===fixed);
@@ -641,7 +653,7 @@ function editPlace(p,back=null) {
     <div class="sheet-body">
       <label>名前<input name="name" maxlength="40" value="${esc(p.name)}" autocomplete="off" required></label>
       ${field?`<fieldset><legend>${p.house?'使い道':'いつも作る物'}</legend><div class="crop-choice" style="--columns:${cropColumns(options.length+1+uses.length)}">
-        ${choice('',`決めない<small>${p.house?'時期で変わる':'年で変わる'}</small>`)}${uses.map(([k,[label]])=>choice(':'+k,(k==='nursery'?pic(''):k==='garden'?pic(k):icon(k==='rest'?'grass':'box',32))+label)).join('')}${options.map(k=>choice(k,pic(k)+cropLabel(k))).join('')}</div></fieldset>
+        ${choice('',`決めない<small>${p.house?'時期で変わる':'年で変わる'}</small>`)}${uses.map(([k,[label]])=>choice(':'+k,useImage(k)+label)).join('')}${options.map(k=>choice(k,pic(k)+cropLabel(k))).join('')}</div></fieldset>
       <p class="place-help">${p.house?'育苗や道具置き場のように決まっているハウスは、ここで決めておくと地図でわかります。使い方が変わったら、いつでも変えられます。':'田んぼやキウイのように毎年同じ畑は、ここで決めておきます。地図の色と、記録を始めるときの作物がそろいます。白菜や大根などを少しずつ作る畑は「家庭菜園」、休ませている畑は「休耕地」にします。'}</p>`:''}
     </div>
     <div class="sheet-foot"><button type="button" data-action="close" class="outline">キャンセル</button>
@@ -669,7 +681,7 @@ function editPlace(p,back=null) {
     if(back)back();else dialog.close();
     // 作物を決めたら、そのまま畑の中を見られる。
     const set=picked!==fixed&&!back&&places.find(x=>x.name===name), look=set&&walkable(set)?['見に行く',()=>openStroll(set)]:[];
-    notice(picked===fixed?`「${name}」を保存しました`:use?`「${name}」を${usesOf(p)[use][0]}に決めました`:p.house&&!crop?`「${name}」は使い道を決めないハウスにしました`:crop?`「${name}」の作物を${crops[crop].name}に決めました`:`「${name}」は作物を決めない畑にしました`,...look);
+    notice(picked===fixed?`「${name}」を保存しました`:settledNote(p,name,crop,use),...look);
   };
 }
 
@@ -752,6 +764,41 @@ function readKml(text) {
   if(!list.length)throw Error();
   return list;
 }
+const unreadable='読めないファイルです。畑の名前と角の数字を並べた文章か、GoogleマイマップのKMLを選んでください。';
+// 地図のファイルの中身を読んで、入れてよいか聞く。
+async function takeMap(text) {
+  let own=false;
+  try{
+    let list,near=placesAround,credit=placesCredit,roads,built,things,soil,region=null;
+    if(!text.trimStart().startsWith('{')){
+      const added=text.trimStart().startsWith('<')?readKml(text):readList(text);
+      list=[...places.filter(p=>!added.some(a=>plain(a.name)===plain(p.name))),...added];
+    }else{
+      const data=JSON.parse(text);
+      if(data.type!=='hatake-places-v1')throw Error();
+      own=true;
+      if(Object.keys(data).some(k=>!mapParts.includes(k)))throw Error(newerMap);
+      // 天気の地域を入れてあるファイルなら、まだ選んでいないときだけ使う。
+      if(data.weather!==undefined&&!weatherPlace)region=checkWeatherPlace(data.weather);
+      ({list,around:near,credit,roads,built,things,soil}=checkPlaces(data));
+      // 道の入っていない古いファイルなら、いまの道を残す。
+      if(data.roads===undefined)roads=built=undefined;
+      if(data.things===undefined)things=soil=undefined;
+    }
+    // 場所を入れ直しても、決めてある作物は残す。
+    list=list.map(p=>{
+      const old=places.find(x=>plain(x.name)===plain(p.name));
+      return {...p,...(p.crop||p.use||!old?{}:{crop:old.crop,use:old.use||''}),...(!p.look&&old?.look?{look:old.look}:{})};
+    });
+    confirmSheet('地図のファイルを読み込む',`地図を${list.length}か所にします（今は${places.length}か所）。日誌の記録は変わりません。${region?`ホームに${region.name}の天気を出します。`:''}`,'読み込む',()=>{
+      if(savePlaces(list,near,credit,roads,built,things,soil)){if(region)setWeatherPlace(region);dialog.close();navigate('home');notice(things?.length?'地図と敷地の姿を読み込みました':'地図を読み込みました')}
+    },false);
+  }catch(error){
+    // このアプリの地図なのに読めない＝アプリのほうが古いことがある。新しい版があれば入れ替わって、この地図の続きから始める。
+    if(own){notice('新しい版があるか確かめています…');if(await renewWith(text))return}
+    notice(/[ぁ-ん]/.test(error.message)?error.message:unreadable);
+  }
+}
 function managePlaces() {
   if(placesBroken)return notice('地図を読み込めないため、直せません。');
   sheet(`畑の地図${isDemo()?'<small>お試し</small>':''}`,`<div class="sheet-body">
@@ -799,31 +846,8 @@ function managePlaces() {
     if(!file)return;
     try{
       if(file.size>4000000)throw Error();
-      const text=await file.text();
-      let list,near=placesAround,credit=placesCredit,roads,built,things,soil,region=null;
-      if(!text.trimStart().startsWith('{')){
-        const added=text.trimStart().startsWith('<')?readKml(text):readList(text);
-        list=[...places.filter(p=>!added.some(a=>plain(a.name)===plain(p.name))),...added];
-      }else{
-        const data=JSON.parse(text);
-        if(data.type!=='hatake-places-v1')throw Error();
-        if(Object.keys(data).some(k=>!mapParts.includes(k)))throw Error(newerMap);
-        // 天気の地域を入れてあるファイルなら、まだ選んでいないときだけ使う。
-        if(data.weather!==undefined&&!weatherPlace)region=checkWeatherPlace(data.weather);
-        ({list,around:near,credit,roads,built,things,soil}=checkPlaces(data));
-        // 道の入っていない古いファイルなら、いまの道を残す。
-        if(data.roads===undefined)roads=built=undefined;
-        if(data.things===undefined)things=soil=undefined;
-      }
-      // 場所を入れ直しても、決めてある作物は残す。
-      list=list.map(p=>{
-        const old=places.find(x=>plain(x.name)===plain(p.name));
-        return {...p,...(p.crop||p.use||!old?{}:{crop:old.crop,use:old.use||''}),...(!p.look&&old?.look?{look:old.look}:{})};
-      });
-      confirmSheet('地図のファイルを読み込む',`地図を${list.length}か所にします（今は${places.length}か所）。日誌の記録は変わりません。${region?`ホームに${region.name}の天気を出します。`:''}`,'読み込む',()=>{
-        if(savePlaces(list,near,credit,roads,built,things,soil)){if(region)setWeatherPlace(region);dialog.close();navigate('home');notice(things?.length?'地図と敷地の姿を読み込みました':'地図を読み込みました')}
-      },false);
-    }catch(error){notice(/[ぁ-ん]/.test(error.message)?error.message:'読めないファイルです。畑の名前と角の数字を並べた文章か、GoogleマイマップのKMLを選んでください。')}
+      await takeMap(await file.text());
+    }catch{notice(unreadable)}
     finally{e.target.value=''}
   };
 }

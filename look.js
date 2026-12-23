@@ -27,6 +27,7 @@ function walkNow(p,crop=walkCrop(p)) {
   if(crop==='garden')return gardenNow(month);
   const state=fieldState(crop,p.name,t), n=growStep(crop,state,t,p.name);
   if(crop==='kiwi')return Math.max(0,n);
+  if(state?.marked>=0)return n>=0?n:5;
   if(crop!=='rice') {
     if(n>=0)return n;
     // 準備だけ書いて、植えたことを書き忘れているときは、月で決める。
@@ -37,12 +38,13 @@ function walkNow(p,crop=walkCrop(p)) {
   if(state&&!stale&&['prep','reap'].includes(state.stage))return 5;
   return n>=0?n:month===5?0:month===6||month===7?1:month===8?2:month===9?+t.slice(8)<16?3:4:5;
 }
-// 畑に並べる野菜。家庭菜園は、この1年に記録した野菜（無ければ、使う作物に選んだ家庭菜園の野菜）を、植わっている物から5つまで。
+// 畑に並べる野菜。家庭菜園は、この1年に記録したか、生育を選んだ野菜（無ければ、使う作物に選んだ家庭菜園の野菜）を、植わっている物から5つまで。
 function walkParts(p,crop=walkCrop(p)) {
   let list=[crop];
   if(crop==='garden') {
     list=[...new Set(logs().filter(r=>inPlace(r,p)&&r.date<=today()&&daysFrom(r.date,today())<=365&&Object.hasOwn(vegYear,r.crop)).map(r=>r.crop))];
     if(!list.length)list=activeCrops.filter(k=>isGarden(k)&&Object.hasOwn(vegYear,k));
+    list=[...new Set([...list,...Object.keys(vegYear).filter(k=>isGarden(k)&&seenGrowth(k,p.name,today()))])];
     if(!list.length)list=['hakusai','daikon','potato'];
   }
   return list.map(k=>({crop:k,now:walkNow(p,k),state:vegState(p,k),year:vegYear[k].year,steps:gardenYear.map(([,m])=>vegYear[k].year[m-1])})).sort((a,b)=>(a.now===5)-(b.now===5)).slice(0,5);
@@ -143,6 +145,13 @@ function drawWalk() {
   const {place,step}=walking;
   walker.querySelector('.walk-tags').innerHTML=signsOf(place).map(s=>`<span>${esc(signText(s))}</span>`).join('');
   walker.querySelector('#walk-label small').textContent=walkName(step,walkState(place));
+  showPlanted(place);
+}
+// 畑の名前の下に、植えた日を出す。家庭菜園は野菜ごとに違うので、押した紙のほうに出す。
+function showPlanted(q) {
+  const label=walker.querySelector('#walk-label'), crop=q&&walkable(q)?walkCrop(q):'', text=crop&&crop!=='garden'?plantedText(crop,q.name):'';
+  label.querySelector('.walk-planted')?.remove();
+  if(text)label.insertAdjacentHTML('beforeend',`<span class="walk-planted">${text}</span>`);
 }
 // いる場所と向きの小さな地図。
 function walkMap({field,kiwis,rices,fields,houses}) {

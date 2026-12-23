@@ -349,7 +349,7 @@ function validated(rows,keys=cropKeys) {
     if(r.packing && (work!=='箱詰め'||qty||!done))throw Error();
     if(r.supply && !Object.hasOwn(supplyWorks,work))throw Error();
     return {id,crop,work,field,note,date,done,qty,unit,updated,...(r.packing?{packing:checkPacking(r.packing)}:{}),
-      ...(r.supply?{supply:checkSupply(r.supply)}:{}),...(r.stock?{stock:checkStock(r.stock,work)}:{}),...(Number.isSafeInteger(r.stored)&&crop===fridgeCrop&&work==='収穫'?{stored:r.stored}:{}),...(typeof r.set==='string'&&/^[\w-]{1,80}$/.test(r.set)?{set:r.set}:{}),...checkPhotos(r.photos??[])};
+      ...(r.supply?{supply:checkSupply(r.supply)}:{}),...(r.stock?{stock:checkStock(r.stock,work)}:{}),...(Number.isSafeInteger(r.stored)&&crop===fridgeCrop&&work==='収穫'?{stored:r.stored}:{}),...(typeof r.set==='string'&&/^[\w-]{1,80}$/.test(r.set)?{set:r.set}:{}),...(typeof r.rough==='string'&&/^[\w-]{1,80}$/.test(r.rough)?{rough:r.rough}:{}),...checkPhotos(r.photos??[])};
   });
 }
 function loadData() {
@@ -488,6 +488,8 @@ let staleNotes={};
 function stale(r) {
   const t=today();
   if(r.done||r.date>=t)return false;
+  // 1年の予定で入れた作業は、30日たってもしなければ、今日の分から外す（やらない作業がたまらないように）。
+  if(r.rough&&daysFrom(r.date,t)>30)return true;
   if(staleNotes.rows!==entries||staleNotes.day!==t)staleNotes={rows:entries,day:t,ids:new Map()};
   if(!staleNotes.ids.has(r.id))staleNotes.ids.set(r.id,entries.some(x=>x.date>r.date&&x.date<=t&&sameWork(r,x)));
   return staleNotes.ids.get(r.id);
@@ -496,7 +498,9 @@ const homeTasks=date=>entries.filter(r=>activeCrops.includes(r.crop)&&dueDay(r)=
 // 同じ作業の予定。記録したらその予定を終わりにして、二重に残さない。
 const sameWork=(r,x)=>r.id!==x.id&&r.crop===x.crop&&r.work===x.work&&(!r.field||!x.field||plain(r.field)===plain(x.field));
 const samePlan=(r,x)=>!r.done&&sameWork(r,x);
-const planFor=x=>x.done?entries.filter(r=>samePlan(r,x)&&r.date<=x.date&&(r.date===x.date||!stale(r))).sort((a,b)=>!!b.field-!!a.field||b.date.localeCompare(a.date))[0]:undefined;
+const planFor=x=>x.done?entries.filter(r=>samePlan(r,x)&&r.date<=x.date&&(r.date===x.date||!stale(r))).sort((a,b)=>!!b.field-!!a.field||b.date.localeCompare(a.date))[0]||roughFor(x):undefined;
+// 1年の予定で入れた「だいたいの日」の作業は、10日前までなら、早めにしたものとして終わりにする。
+const roughFor=x=>entries.filter(r=>r.rough&&samePlan(r,x)&&r.date>x.date&&daysFrom(x.date,r.date)<=10).sort((a,b)=>a.date.localeCompare(b.date))[0];
 // 予定を終わりにした記録。メモと畑は、書いていなければ予定の物を残す。
 const closing=(plan,x)=>plan?{...x,id:plan.id,field:x.field||plan.field,note:x.note||plan.note,...(plan.set&&!x.set?{set:plan.set}:{})}:x;
 // 変える前の行（無かった物は null）を覚えておき、まとめて元に戻す。
@@ -557,7 +561,7 @@ const taskRow=list=>{
       <span>${r.done?icon('check',18):''}</span></button>
     <button class="row-detail" data-edit="${leadOf(list).id}">
       ${badge(r.crop)}<b class="work">${list.map(r=>(list[1]?workLabel(r):esc(r.work))+(r.qty||r.stock?.qty?` <span class="nowrap">${r.qty?amount(r):stockQty(r.stock)}</span>`:'')).join('・')}${r.packing?' '+fmt(packingTotals(r.packing).boxes)+'箱':''}</b>
-      <span class="location">${r.date<today()&&!r.done?`<small>${stale(r)?'あとの日にまとめ':page==='calendar'&&selected===r.date?'今日に繰越中':shortDate(r.date)+'から繰越'}</small>`:''}${whereText(list)}</span>${icon('right',18)}
+      <span class="location">${r.date<today()&&!r.done?`<small>${stale(r)?r.rough&&daysFrom(r.date,today())>30?'しなかった作業':'あとの日にまとめ':page==='calendar'&&selected===r.date?'今日に繰越中':shortDate(r.date)+'から繰越'}</small>`:''}${whereText(list)}</span>${icon('right',18)}
     </button></div>`;
 };
 function taskList(date,home=false) {
@@ -766,6 +770,7 @@ function calendarScreen() {
   }
   const machineDay=machineDays();
   return `${titleRow('カレンダー',`<button class="outline" data-action="today">今日に戻る</button>`)}
+    ${places.some(yearPlace)?`<button type="button" class="setting year-open" data-action="year">${icon('calendar',22)}畑ごとの1年の予定${icon('right')}</button>`:''}
     <div class="calendar-grid">
       <div class="panel calendar">${pager(selected)}
         <div class="week">${[...week].map(w=>`<b>${w}</b>`).join('')}</div>
@@ -1153,6 +1158,7 @@ document.addEventListener('click',e=>{
     case 'plan-tomorrow': quickSheet({done:false,date:addDays(today(),1)});break;
     case 'hidden-plans': navigate('calendar');break;
     case 'unfold': foldDay=false;render();break;
+    case 'year': yearFields();break;
     case 'day-log': quickSheet({date:selected});break;
     case 'today': selected=today();render();break;
     case 'settings': settings();break;
@@ -1251,6 +1257,15 @@ render();
 refreshWeather();
 reopenDraft();
 setTimeout(sweepPhotos,8000);
+// 新しい版があれば、地図を預けて入れ替わる。無ければ false。
+const mapKept=storageKey+'mapkept';
+let renewed=async()=>false;
+async function renewWith(text) {
+  if(!await renewed().catch(()=>false))return false;
+  try{sessionStorage.setItem(mapKept,text)}catch{return false}
+  location.reload();return true;
+}
+try{const text=sessionStorage.getItem(mapKept);if(text){sessionStorage.removeItem(mapKept);takeMap(text)}}catch{}
 if('serviceWorker' in navigator && location.protocol!=='file:') {
   const updating=!!navigator.serviceWorker.controller, swapped=storageKey+'swapped';
   let asked=Date.now(), touched=0, fresh=false;
@@ -1263,6 +1278,13 @@ if('serviceWorker' in navigator && location.protocol!=='file:') {
     if(document.querySelector('dialog[open]')||document.activeElement?.matches('input,textarea,select')||!toast.hidden&&toast.querySelector('button')||Date.now()-touched<1500)return setTimeout(swap,700);
     try{sessionStorage.setItem(swapped,'1')}catch{}
     location.reload();
+  };
+  renewed=async()=>{
+    if(!updating||fresh)return fresh;
+    const r=await navigator.serviceWorker.getRegistration();await r?.update();
+    // 届いている途中なら、そろうまで待つ（長くて20秒）。
+    for(let k=0;k<100&&!fresh&&(k<3||r?.installing||r?.waiting||r?.active?.state==='activating');k++)await new Promise(done=>setTimeout(done,200));
+    return fresh;
   };
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(updating&&!fresh){fresh=true;swap()}});
   // 開いたままのアプリに戻ってきた時も、新しい版があるかを見る。

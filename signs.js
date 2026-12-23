@@ -11,18 +11,21 @@ const signKinds={
   wet:{label:'水たまり',pic:'assets/puddle.svg',works:[],days:7},
   bug:{label:'虫がいる',pic:'assets/bug.svg',works:['薬剤散布'],days:30},
   sick:{label:'病気かも',pic:'assets/sick.svg',works:['薬剤散布'],days:30},
-  work:{days:60}, note:{works:[],days:90}
+  work:{days:60}, note:{works:[],days:90},
+  // 畑を見て選んだ生育（text＝段階の番号）。気になることではないので、印や「気になる畑」には出さず、育ち具合の計算（quick.js の fieldState）と日誌だけで使う。
+  grow:{works:[],days:Infinity}
 };
-const signText=s=>s.kind==='work'?`そろそろ${s.work}`:s.kind==='note'?s.text:signKinds[s.kind].label;
+const growthName=(crop,step)=>walkSteps(crop)[step]?.name||'';
+const signText=s=>s.kind==='grow'?`${crops[s.crop]?.name||''}の生育：${growthName(s.crop,+s.text)}`:s.kind==='work'?`そろそろ${s.work}`:s.kind==='note'?s.text:signKinds[s.kind].label;
 const signWorks=s=>s.kind==='work'?[s.work]:signKinds[s.kind].works;
-const signPic=s=>s.kind==='work'?workPic(s.work,s.crop):s.kind==='note'?icon('pen',30):`<img src="${signKinds[s.kind].pic}" alt="">`;
+const signPic=s=>s.kind==='grow'?growPic(s.crop,+s.text):s.kind==='work'?workPic(s.work,s.crop):s.kind==='note'?icon('pen',30):`<img src="${signKinds[s.kind].pic}" alt="">`;
 
 function checkSigns(data) {
   const ids=new Set(), text=(v,max,need)=>{if(typeof v!=='string'||v.length>max||need&&!v.trim())throw Error();return v};
   const day=v=>{if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v)||dateKey(asDate(v))!==v)throw Error();return v};
   if(!Array.isArray(data)||data.length>20000)throw Error();
   return data.map(s=>{
-    if(!s||typeof s.id!=='string'||!/^[\w-]{1,80}$/.test(s.id)||ids.has(s.id)||!Object.hasOwn(signKinds,s.kind)||!Number.isSafeInteger(s.updated))throw Error();
+    if(!s||typeof s.id!=='string'||!/^[\w-]{1,80}$/.test(s.id)||ids.has(s.id)||!Object.hasOwn(signKinds,s.kind)||!Number.isSafeInteger(s.updated)||s.kind==='grow'&&!(Object.hasOwn(growViews,s.crop)&&/^[0-5]$/.test(s.text)&&growthName(s.crop,+s.text)))throw Error();
     ids.add(s.id);
     return {id:s.id,field:text(s.field,40,true),kind:s.kind,work:text(s.work,40,s.kind==='work'),text:text(s.text,100,s.kind==='note'),crop:text(s.crop,80),
       date:day(s.date),updated:s.updated,closed:s.closed===''?'':day(s.closed)};
@@ -62,7 +65,7 @@ function signOpen(s) {
   }
   return signNotes.ids.get(s.id);
 }
-const signsOf=p=>signs.filter(s=>plain(s.field)===plain(p.name)&&signOpen(s)).sort(byDate);
+const signsOf=p=>signs.filter(s=>s.kind!=='grow'&&plain(s.field)===plain(p.name)&&signOpen(s)).sort(byDate);
 // メモから入れた予定。もう入っていれば、その予定を見せる。
 const signPlan=s=>entries.filter(r=>!r.done&&!stale(r)&&activeCrops.includes(r.crop)&&signWorks(s).includes(r.work)&&inPlace(r,{name:s.field})).sort((a,b)=>a.date.localeCompare(b.date))[0];
 const signCrop=p=>{const c=placeFixed(p)||(p.use?'':placeCrop(p));return activeCrops.includes(c)?c:''};
@@ -73,6 +76,13 @@ function switchSign(p,kind,{work='',text=''}={}) {
   return saveSigns([...signs,{id:identifier(),field:p.name,kind,work,text,crop:signCrop(p),date:today(),updated:Date.now(),closed:''}]);
 }
 const endSign=s=>saveSigns(s.date===today()&&s.kind!=='note'?signs.filter(x=>x.id!==s.id):signs.map(x=>x.id===s.id?{...x,closed:today()}:x));
+
+// 畑を見て選んだ生育。同じ日に選び直したら、前のは残さない。step を空にすると、記録と時期から決める形に戻す。
+function putGrowth(p,crop,step) {
+  const mine=s=>s.kind==='grow'&&s.crop===crop&&plain(s.field)===plain(p.name), t=today(), kept=signs.filter(s=>!mine(s)||s.date!==t);
+  if(step==='')return saveSigns(kept.map(s=>mine(s)&&!s.closed?{...s,closed:t}:s));
+  return saveSigns([...kept,{id:identifier(),field:p.name,kind:'grow',work:'',text:String(step),crop,date:t,updated:Date.now(),closed:''}]);
+}
 
 // ---- 畑を押した画面と3Dの中の、押すだけのメモ
 // 「そろそろ」に出す作業。時期・記録・育ち具合の順に、草や水のように上の絵で足りる物は除く。
@@ -166,7 +176,7 @@ document.addEventListener('click',e=>{
 // ---- ホームと日誌
 // まだ予定に入れていないメモ。
 function signPanel() {
-  const list=signs.filter(s=>places.some(p=>plain(p.name)===plain(s.field))&&signOpen(s)&&!signPlan(s)).sort(byDate);
+  const list=signs.filter(s=>s.kind!=='grow'&&places.some(p=>plain(p.name)===plain(s.field))&&signOpen(s)&&!signPlan(s)).sort(byDate);
   return list.length?`<section class="panel ship sign-panel"><div class="panel-top"><h2>${icon('eye',23)}気になる畑</h2></div>${list.slice(0,6).map(s=>signRow(s,true)).join('')}
     ${list.length>6?`<p class="more">ほか ${list.length-6}件</p>`:''}</section>`:'';
 }

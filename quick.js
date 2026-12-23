@@ -31,8 +31,20 @@ function workStage(crop,work) {
   const {tasks,grow}=crops[crop], at=tasks.indexOf(work), begin=tasks.indexOf(grow.start), reap=tasks.findIndex(w=>totalKind(w)==='収穫');
   return at<0?'own':endWorks.includes(work)?'end':careWorks.includes(work)?'care':at<begin?'prep':at===begin?'start':at<reap?'grow':'reap';
 }
-// 記録から、その畑がいまどの段階かを読む。手がかりが無ければ null。
+// 記録と、畑を見て選んだ生育から、その畑がいまどの段階かを読む。手がかりが無ければ null。
+// 選んだ生育があれば、その段階の始まりの日数から、選んだ日の分だけ進める。植えた・とった・片づけた記録があとから入ったら、記録のほうに戻す。
 function fieldState(crop,field,date,rows=logs()) {
+  const {grow}=crops[crop], state=recordState(crop,field,date,rows), seen=grow?.ask&&fieldPlace(field)?.use!=='nursery'&&seenGrowth(crop,field,date);
+  if(!seen)return state;
+  const step=+seen.text, gone=daysFrom(seen.date,date), after=rows.filter(r=>r.crop===crop&&!r.packing&&plain(r.field)===plain(field)&&r.date<=date&&(r.date>seen.date||r.date===seen.date&&r.updated>seen.updated));
+  const did=(...kinds)=>after.some(r=>kinds.includes(workStage(crop,r.work))), picked=after.some(r=>totalKind(r.work)==='収穫'), base={rested:state?.rested??Infinity,marked:step,after};
+  if(step===5)return gone>150||picked||did('start','grow')?state:{...base,stage:'prep',days:null,planted:'',cycle:state?.stage==='prep'?state.cycle:after};
+  const days=growViews[crop].steps[step].from+gone;
+  if(days>grow.last||picked||did('start','end')||did('prep')&&!state?.planted)return state;
+  return {...base,stage:step===4?'reap':'grow',days,planted:state?.planted||'',cycle:state?.cycle||after};
+}
+const seenGrowth=(crop,field,date)=>signs.filter(s=>s.kind==='grow'&&!s.closed&&s.crop===crop&&s.date<=date&&plain(s.field)===plain(field||'')).sort(byDate)[0];
+function recordState(crop,field,date,rows) {
   const {grow}=crops[crop];
   if(!grow||!field||fieldPlace(field)?.use==='nursery')return null;
   const here=rows.filter(r=>r.crop===crop&&!r.packing&&plain(r.field)===plain(field)&&r.date<=date&&daysFrom(r.date,date)<=grow.last);
@@ -44,7 +56,30 @@ function fieldState(crop,field,date,rows=logs()) {
   const stage=closed?'prep':reaping?'reap':planted?'grow':[[prep,'prep'],[end,'prep'],[last('grow'),'grow']].filter(([d])=>d).sort().at(-1)?.[1];
   if(!stage)return null;
   const since=stage==='prep'?[planted,picked,end].sort().at(-1):planted;
-  return {stage,days:stage!=='prep'&&planted?daysFrom(planted,date):null,rested:picked?daysFrom(picked,date):Infinity,cycle:here.filter(r=>r.date>=since)};
+  return {stage,planted:stage!=='prep'?planted:'',days:stage!=='prep'&&planted?daysFrom(planted,date):null,rested:picked?daysFrom(picked,date):Infinity,cycle:here.filter(r=>r.date>=since)};
+}
+// いまの作の植えた日（新しい順）。広い畑を何日かに分けて植えた分は、まとめて返す。
+function plantedRows(crop,field,date=today()) {
+  const {grow}=crops[crop], state=grow?.ask&&fieldState(crop,field,date);
+  if(!state?.planted)return [];
+  const list=logs().filter(r=>r.crop===crop&&r.work===grow.start&&plain(r.field)===plain(field)&&r.date<=state.planted);
+  return list.filter((r,i)=>list.slice(0,i+1).every((x,k)=>!k||daysFrom(x.date,list[k-1].date)<=14));
+}
+function plantedText(crop,field) {
+  const rows=plantedRows(crop,field), [last,first]=[rows[0]?.date,rows.at(-1)?.date], ago=last&&daysFrom(last,today());
+  return last?`${first===last?'':md(first)+'〜'}${md(last)}に${crops[crop].grow.start}（${ago?`${ago}日前`:'今日'}）`:'';
+}
+// 植えた日を日誌に入れる。同じ予定があれば、それを終わりにする。
+function putPlanted(crop,field,date) {
+  const fresh={id:identifier(),crop,field,date,work:crops[crop].grow.start,done:true,qty:'',unit:'kg',note:'',updated:Date.now()}, plan=planFor(fresh), row=closing(plan,fresh);
+  if(!save(plan?entries.map(r=>r.id===plan.id?row:r):[...entries,row]))return null;
+  finished(plan);
+  return {row,plan};
+}
+function dropPlanted({row,plan}) {
+  if(!save(plan?entries.map(r=>r.id===row.id?plan:r):entries.filter(r=>r.id!==row.id)))return false;
+  justDone.delete(row.id);
+  return true;
 }
 // 植えてから1回目までの日数と、くり返す間隔。資料の目安より、うちの記録がたまったらそちらを使う。
 function workPace(crop) {
@@ -67,7 +102,7 @@ function workPace(crop) {
 }
 // now＝先に並べる作業、later＝下に並べるほかの作業（次に来る時期の物から）。tags＝絵に付ける札。
 function seasonWorks(crop,date,field,done=true) {
-  const {tasks,year={},grow}=crops[crop], month=+date.slice(5,7), did=logs().filter(r=>r.crop===crop&&!r.packing);
+  const {tasks,year={},grow}=crops[crop], month=seenMonth(crop,date,field), did=logs().filter(r=>r.crop===crop&&!r.packing);
   const nursery=fieldPlace(field)?.use==='nursery'?['育苗']:[], base=[...new Set([...nursery,...tasks])];
   // 自分で名前を付けた作業も、前に使った物は絵の並びに出す（冷蔵庫の出し入れは、冷蔵庫の画面から）。
   const own=[...new Set(did.filter(r=>!r.stock&&!base.includes(r.work)).map(r=>r.work))].slice(0,3), all=[...base,...own];
@@ -156,11 +191,12 @@ const growViews=Object.fromEntries(Object.entries({
 }).map(([k,[src,text,marks='']])=>[k,{src,steps:text.split(' ').map(s=>s.split(':')).map(([name,from])=>({name,from:+from})),
   marks:Object.fromEntries(marks.split(' ').filter(Boolean).map(s=>s.split(':')).map(([w,to])=>[w,to.split('/').map(Number)]))}]));
 // 記録した作業から見た段階。広い畑を何日かに分けた分（間が4日まで）は1回と数える。
-function growMark(marks,rows) {
+// from＝畑を見て選んだ段階。そこまでの回数は、もう済んだものとして数える。
+function growMark(marks,rows,from=-1) {
   let step=0;
   for(const [work,to] of Object.entries(marks)){
     const days=rows.filter(r=>r.work===work).map(r=>r.date).sort(), times=days.filter((d,i)=>!i||daysFrom(days[i-1],d)>4).length;
-    if(times)step=Math.max(step,to[Math.min(times,to.length)-1]);
+    if(times)step=Math.max(step,to[Math.min(times+to.filter(n=>n<=from).length,to.length)-1]);
   }
   return step;
 }
@@ -170,20 +206,38 @@ function growStep(crop,state,date,field='',rows=logs()) {
   if(!steps)return -1;
   if(!grow.ask){
     // 木は植え替えないので、月で決める。毎年キウイの畑なら、記録が無くても出す。
-    if(!state&&placeFixed(fieldPlace(field))!==crop)return -1;
-    const month=+date.slice(5,7), n=steps.filter((s,i)=>i&&month>=s.from&&month<12).length;
-    // その月より早く次の作業をしたら（6月になる前の摘果・12月になる前の剪定など）、絵も次へ進める。
-    const last=rows.find(r=>r.crop===crop&&plain(r.field)===plain(field)&&r.date<=date&&daysFrom(r.date,date)<=45&&Object.hasOwn(marks,r.work));
-    return last&&marks[last.work][0]===(n+1)%5?(n+1)%5:n;
+    const seen=seenGrowth(crop,field,date);
+    if(!state&&!seen&&placeFixed(fieldPlace(field))!==crop)return -1;
+    const now=treeStep(crop,date,field,rows);
+    if(!seen||daysFrom(seen.date,date)>200||rows.some(r=>r.crop===crop&&plain(r.field)===plain(field)&&r.date<=date&&(r.date>seen.date||r.date===seen.date&&r.updated>seen.updated)&&Object.hasOwn(marks,r.work)))return now;
+    // 選んだ生育が月より先なら月が追いつくまで、月より遅いなら次の月の段階になるまで、選んだほうを出す。
+    const step=+seen.text, then=treeStep(crop,seen.date,field,rows), ahead=(step-then+5)%5;
+    return (ahead<=2?(step-now+5)%5<=ahead:now===then)?step:now;
   }
   if(!state||state.stage==='prep')return -1;
   if(state.stage==='reap')return 4;
   if(state.days===null)return -1;
   // 段階は日数で進み、見た目の変わる作業を記録したら先へ進む。株の大きさが合わなくなるので、日数より進めるのは1つまで。
-  const passed=steps.filter(s=>state.days>=s.from).length-1, n=Math.max(passed,Math.min(passed+1,growMark(marks,state.cycle))), [key,base,gap]=grow.after, last=key&&state.cycle.find(r=>r.work===base);
+  const did=state.after||state.cycle, passed=steps.filter(s=>state.days>=s.from).length-1, n=Math.max(passed,Math.min(passed+1,growMark(marks,did,state.marked))), [key,base,gap]=grow.after, last=key&&did.find(r=>r.work===base);
   // ネギのように、先にする作業からの日数で収穫が決まる物は、その記録に合わせる。
   return !key?n:last?daysFrom(last.date,date)>=gap-3?4:3:Math.min(3,n);
 }
+// 月と作業の記録から決まる、キウイの段階。
+function treeStep(crop,date,field,rows) {
+  const {steps,marks}=growViews[crop], month=+date.slice(5,7), n=steps.filter((s,i)=>i&&month>=s.from&&month<12).length;
+  // その月より早く次の作業をしたら（6月になる前の摘果・12月になる前の剪定など）、絵も次へ進める。
+  const last=rows.find(r=>r.crop===crop&&plain(r.field)===plain(field)&&r.date<=date&&daysFrom(r.date,date)<=45&&Object.hasOwn(marks,r.work));
+  return last&&marks[last.work][0]===(n+1)%5?(n+1)%5:n;
+}
+// 作業の時期を見る月。キウイの生育を月と違う段階に選んだときは、その段階の月で並べる。
+function seenMonth(crop,date,field) {
+  const month=+date.slice(5,7), seen=crops[crop].grow&&!crops[crop].grow.ask&&seenGrowth(crop,field,date);
+  if(!seen)return month;
+  const step=growStep(crop,null,date,field);
+  return step===+seen.text&&step!==treeStep(crop,date,field,logs())?growViews[crop].steps[step].from:month;
+}
+// 段階の絵。植える前・刈ったあと（5）は、土を起こす絵にする。
+const growPic=(crop,n)=>n<5?`<span class="grow-shot" style="--grow:url(${growViews[crop].src});--n:${n}"></span>`:workPic(crop==='rice'?'田起こし':'耕うん',crop);
 const growName=s=>s.name+(/[るくすつ]$/.test(s.name)?'ころ':'のころ');
 function growCard(q,state) {
   const line=stateLine(q,state), now=growStep(q.crop,state,q.date,q.field);
@@ -193,7 +247,7 @@ function growCard(q,state) {
     <button type="button" class="grow-open" data-grow aria-expanded="${!!q.big}" aria-label="${cropLabel(q.crop)}の「${growName(steps[show])}」の絵を${q.big?'小さく':'大きく'}する">${shot(show)}${icon(q.big?'close':'search',18)}</button>
     <div class="grow-text"><b>${growName(steps[show])}</b>${q.big&&show!==now?'':line}</div>
     ${q.big?`<div class="grow-steps" role="group" aria-label="育つ順">${steps.map((s,i)=>`<button type="button" data-grow-step="${i}" aria-pressed="${i===show}">${shot(i)}<span>${s.name}</span>${i===now?'<em>いま</em>':''}</button>`).join('')}</div>
-    <small>一般的な育ち方の絵です。${crops[q.crop].grow.ask?`${crops[q.crop].grow.start}からの日数`:'月'}${works?`と、${works}の記録`:''}で選んでいます。</small>`:''}</div>`;
+    <small>一般的な育ち方の絵です。${crops[q.crop].grow.ask?`${crops[q.crop].grow.start}からの日数`:'月'}${works?`と、${works}の記録`:''}で選んでいます。${state?.marked>=0?'畑を見て選んだ生育を元にしています。':''}</small>`:''}</div>`;
 }
 // 並びの理由になる、畑の状態の1行。植えた日が分からないときは、その場で入れられる。
 function stateLine(q,state) {
@@ -202,10 +256,12 @@ function stateLine(q,state) {
   const put=entries.find(r=>r.id===q.planted&&r.crop===q.crop&&plain(r.field)===plain(q.field));
   if(put)return `<p class="field-state">${icon('sprout',20)}<span>${put.work}（${shortDate(put.date)}）を日誌に入れました</span><button type="button" class="link" data-unplant>取り消す</button></p>`;
   const last=state?.cycle[0], days=last&&daysFrom(last.date,q.date), ago=last&&!q.place?`<span class="ago">前回は${esc(workNames(mates(last)))}<span>（${days?`${days}日前`:relative(last.date)}）</span></span>`:'';
-  const text=!state?'':state.stage==='prep'?grow.idle||'植える前の準備':state.days===null?state.stage==='reap'?'収穫中':'':`${grow.start}から${state.days}日${state.stage==='reap'?'・収穫中':''}`;
+  // 畑を見て選んだ生育のときは、日数は植えた日の記録があるときだけ出す。
+  const seen=state?.marked>=0, grown=seen?state.planted?daysFrom(state.planted,q.date):null:state?.days??null, picking=state?.stage==='reap'&&!seen;
+  const text=!state?'':state.stage==='prep'?grow.idle||'植える前の準備':grown===null?picking?'収穫中':'':`${grow.start}から${grown}日${picking?'・収穫中':''}`;
   // 畑に植わっている時期だけ、植えた日を聞く。
   const month=+q.date.slice(5,7), growing=crops[q.crop].tasks.some(w=>(['start','grow'].includes(workStage(q.crop,w))||totalKind(w)==='収穫')&&crops[q.crop].year[w].includes(month));
-  const ask=grow.ask&&growing&&(!state||state.stage==='grow'&&state.days===null);
+  const ask=grow.ask&&growing&&(!state||(state.stage==='grow'||seen&&state.stage==='reap')&&grown===null);
   return text||ago||ask?`<p class="field-state">${icon('sprout',20)}${text||ago?`<span>${[text,ago].filter(Boolean).join('　')}</span>`:''}
     ${ask?`<label class="chip-date"><span>${grow.ask}を入れる</span><input type="date" name="quick-planted" aria-label="${grow.ask}" min="${addDays(today(),-grow.last)}" max="${today()}"></label>`:''}</p>`:'';
 }
@@ -291,11 +347,9 @@ function bindQuick(q) {
     if(name==='quick-crop')setCrop(value);
     if(name==='quick-planted'){
       if(!value||value>today()||value<e.target.min)return;
-      const work=crops[q.crop].grow.start, fresh={id:identifier(),crop:q.crop,field:q.field,date:value,work,done:true,qty:'',unit:'kg',note:'',updated:Date.now()};
-      const plan=planFor(fresh), row=closing(plan,fresh);
-      if(!save(plan?entries.map(r=>r.id===plan.id?row:r):[...entries,row]))return;
-      finished(plan);
-      q.planted=row.id;q.plan=plan;
+      const put=putPlanted(q.crop,q.field,value);
+      if(!put)return;
+      q.planted=put.row.id;q.plan=put.plan;
       render();
     }
     draw();
