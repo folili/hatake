@@ -312,7 +312,7 @@ function bindQuick(q) {
       manageCrops(()=>{
         const added=activeCrops.find(k=>isGarden(k)&&!had.includes(k)), p=q.place&&fieldPlace(q.place);
         q.crop=added||(activeCrops.includes(q.crop)?q.crop:lastGarden()||activeCrops[0]);
-        if(p)placeSheet(p,q);else quickSheet(q);
+        if(p)quickAgain(p,q);else quickSheet(q);
       });
       return $('.board-group.garden').previousElementSibling.scrollIntoView({block:'start'});
     }
@@ -334,6 +334,8 @@ function bindQuick(q) {
   });
   draw();
 }
+// 畑を決めて開いた画面へ戻る。3Dの景色から開いていたら、その上の紙へ。
+const quickAgain=(p,q)=>walker.open?walkLog(p,q):placeSheet(p,q);
 function quickSheet(options={}) {
   if(!activeCrops.length)return manageCrops(()=>quickSheet(options));
   const q='more' in options?{...options,more:false}:quickStart(options);
@@ -670,7 +672,7 @@ function recordSheet(row,{fresh=false,undo=new Map(),from=null,twice=false}={}) 
   go('#record-more',()=>{
     if(now().stock)return fridgeSheet();
     const place=from?.place&&places.find(p=>p.name===from.place);
-    if(place)placeSheet(place,from);
+    if(place)quickAgain(place,from);
     else quickSheet(from||{done:row.done,date:row.date,crop:row.crop,field:row.field});
   });
   // 押しまちがいを、あとから予定に戻す。

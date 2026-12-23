@@ -1,7 +1,7 @@
 'use strict';
 
 // 畑の地図。場所と形はこの端末の中だけに置き、絵は毎回ここで描く。外の地図や写真は読み込まない。
-let places=[], placesAround=[], placesCredit='', placesSnapshot=null, placesBroken=false;
+let places=[], placesAround=[], placesCredit='', placesRoads=[], placesBuilt=[], placesThings=[], placesSoil='', placesSnapshot=null, placesBroken=false;
 const placesKey=()=>storageKey+'places.'+mode;
 const mapWidth=360, smallest=58;
 const gardenColor='#cfc3e4';
@@ -24,6 +24,35 @@ function checkRing(ring,max) {
   if(!Array.isArray(ring)||ring.length<3||ring.length>max)throw Error();
   return ring.map(checkPoint);
 }
+// 道の種類：農道・庭・舗装・歩道・横断歩道
+const roadKinds=['path','yard','road','side','cross'];
+// 散歩の3Dだけで使う見た目。使う項目と、数の幅・色の書き方を決めておき、外れたファイルは読まない。
+const within=(v,[lo,hi])=>{if(typeof v!=='number'||!(v>=lo&&v<=hi))throw Error();return v}, oneOf=(v,list)=>{if(!list.includes(v))throw Error();return v};
+const hue=v=>{if(typeof v!=='string'||!/^#[0-9a-f]{6}$/i.test(v))throw Error();return v}, some=(v,most)=>{if(!Array.isArray(v)||v.length>most)throw Error();return v}, flag=v=>oneOf(v,[true,false]);
+const checked=(value,rules)=>{
+  if(!value||typeof value!=='object'||Array.isArray(value))throw Error();
+  return Object.fromEntries(Object.entries(value).map(([k,v])=>{if(!Object.hasOwn(rules,k))throw Error();return [k,rules[k](v)]}));
+};
+const span=(lo,hi)=>v=>within(v,[lo,hi]), degrees=span(-360,360), edges=v=>some(v,40).map(span(0,300));
+const lookRules={
+  high:span(.5,20),rise:span(0,8),over:span(0,3),side:span(.5,4),skirt:span(0,3),floors:v=>oneOf(v,[1,2,3,4]),face:degrees,
+  wall:hue,base:hue,box:hue,sash:hue,roof:hue,band:hue,trim:hue,lining:hue,tape:hue,post:hue,
+  tile:flag,flat:flag,low:flag,posts:flag,lean:flag,wood:flag,across:flag,floor:flag,monitor:v=>{if(some(v,2).length!==2)throw Error();return [within(v[0],[.2,10]),within(v[1],[.1,3])]},
+  holes:v=>some(v,20).map(h=>{const q=checked(h,{to:degrees,at:span(0,100),wide:span(.1,40),low:span(0,10),high:span(.2,12),kind:k=>oneOf(k,['open','glass','door'])});if(q.to===undefined||q.at===undefined||!q.wide||!q.high)throw Error();return q}),
+  film:v=>oneOf(v,['clear','white','shade']),age:v=>oneOf(v,['old','young']),
+  shutters:v=>{if(some(v,4).length!==4)throw Error();return [within(v[0],[0,40]),within(v[1],[.5,40]),oneOf(v[2],[1,2,3,4,5,6]),within(v[3],[1,10])]},
+  ends:v=>some(v,2).map(e=>checked(e,{to:degrees,gap:g=>{if(some(g,2).length!==2||!(g[0]<g[1]))throw Error();return g.map(span(-1,1))},high:span(.5,20),door:q=>oneOf(q,[-1,1]),film:q=>oneOf(q,['clear','white'])})),
+  fronts:v=>some(v,20).map(f=>checked(f,{edge:span(0,300),sash:hue,parts:q=>{if(typeof q!=='string'||!/^[wbtskd]\d{0,2}(\.\d)?( [wbtskd]\d{0,2}(\.\d)?){0,19}$/.test(q)||q.split(' ').some(w=>!(+w.slice(1)>0)))throw Error();return q}})),
+  net:v=>checked(v,{color:hue,rolled:edges,down:edges,full:edges}),parts:v=>some(v,6).map(r=>checkRing(r,12))};
+const checkLook=look=>look===undefined?{}:{look:checked(look,lookRules)};
+// 庭木・電柱・道具など、道から見える物。
+const thingRules={kind:v=>{if(typeof v!=='string'||!/^[a-z]{2,12}$/.test(v))throw Error();return v},at:v=>checkPoint(v),ring:v=>checkRing(v,40),line:v=>{if(some(v,60).length<2)throw Error();return v.map(checkPoint)},
+  turn:degrees,high:span(.1,20),wide:span(.1,12),long:span(.2,30),tall:span(0,6),size:span(.2,4),n:span(0,40),color:v=>v==='dark'||v==='gold'?v:hue(v),tone:v=>oneOf(v,['lawn','moss','gravel','soil','puddle','green','leafy'])};
+const checkThings=list=>some(list,400).map(t=>{
+  const got=checked(t,thingRules);
+  if(!got.kind||!(got.kind==='patch'?got.ring&&got.tone:['wire','hedge','fence'].includes(got.kind)?got.line:got.kind==='canopy'?got.ring:got.at))throw Error();
+  return got;
+});
 function checkPlaces(data) {
   if(!data||!Array.isArray(data.list)||data.list.length>80)throw Error();
   const names=new Set();
@@ -34,14 +63,23 @@ function checkPlaces(data) {
     const shape=p.shape?checkRing(p.shape,300):null, crop=p.crop??'';
     if(typeof crop!=='string'||!/^[\w-]{0,200}$/.test(crop))throw Error();
     const house=p.kind==='field'&&p.house===true, use=Object.hasOwn(usesOf({kind:p.kind,house}),p.use??'')?p.use:'';
-    return {name,kind:p.kind,at:checkPoint(p.at),shape,crop:p.kind==='field'&&!use?currentCrop(crop):'',...(house?{house,use}:use?{use}:{})};
+    return {name,kind:p.kind,at:checkPoint(p.at),shape,crop:p.kind==='field'&&!use?currentCrop(crop):'',...(house?{house,use}:use?{use}:{}),...checkLook(p.look)};
   });
   const near=data.around===undefined?[]:data.around;
   if(!Array.isArray(near)||near.length>3000)throw Error();
   // 公開データの形を使ったときの出典と注意書き。使う人に見せるのが利用の条件。
   const credit=data.credit??'';
   if(typeof credit!=='string'||credit.length>300)throw Error();
-  return {list,around:near.map(r=>checkRing(r,80)),credit};
+  // 散歩する道と、まわりの建物。古いファイルには無い。
+  const roads=data.roads??[], built=data.built??[];
+  if(!Array.isArray(roads)||roads.length>300||!Array.isArray(built)||built.length>600)throw Error();
+  return {list,around:near.map(r=>checkRing(r,80)),credit,
+    roads:roads.map(r=>{
+      if(!roadKinds.includes(r?.kind)||!(r.wide>=1&&r.wide<=30)||!Array.isArray(r.line)||r.line.length<2||r.line.length>200)throw Error();
+      return {kind:r.kind,wide:r.wide,...(r.walk===false?{walk:false}:{}),line:r.line.map(checkPoint)};
+    }),
+    built:built.map(b=>{if(!['home','shed','house'].includes(b?.type))throw Error();return {type:b.type,shape:checkRing(b.shape,80),...checkLook(b.look)}}),
+    things:checkThings(data.things??[]),soil:oneOf(data.soil??'',['','dark'])};
 }
 function middle(ring) {
   // 面積の重心。細長い畑や曲がった畑でも、印が形の中ほどに来る。
@@ -64,25 +102,27 @@ function samplePlaces() {
   return checkPlaces({list:[field('北の畑',[-150,-178],[-22,-190],[-16,-78],[-142,-68]),field('果樹園',[2,-180],[174,-162],[162,-70],[4,-80]),
     field('東の畑',[74,38],[214,28],[220,112],[78,126]),field('南の畑',[-162,60],[-30,50],[-34,156],[-154,172]),
     field('田んぼ',[-290,-78],[-160,-68],[-172,40],[-300,30]),
-    {name:'家',kind:'home',at:at([26,0]),shape:null}],around:near.map(r=>r.map(at))});
+    {name:'家',kind:'home',at:at([26,0]),shape:null}],around:near.map(r=>r.map(at)),
+    roads:[['path',3.4,[-300,-86],[-155,-64],[-19,-72],[4,-75],[80,-68],[170,-59],[178,-48]],['path',3.4,[-9,-200],[-6,-74],[-20,36],[-24,60],[-24,170]],['path',3,[-151,-64],[-164,48],[-172,64],[-164,176]],
+      ['path',3,[-164,53],[-22,46],[10,45],[60,41],[72,30],[170,22],[224,19]],['path',3,[170,-59],[173,22]],['yard',3,[-13,-2],[12,-1]]].map(([kind,wide,...line])=>({kind,wide,line:line.map(at)}))});
 }
 function loadPlaces() {
-  placesBroken=false;places=[];placesAround=[];placesCredit='';mapView=null;
+  placesBroken=false;places=[];placesAround=[];placesCredit='';placesRoads=[];placesBuilt=[];placesThings=[];placesSoil='';mapView=null;
   try{
     placesSnapshot=localStorage.getItem(placesKey());
     const data=placesSnapshot!==null?checkPlaces(JSON.parse(placesSnapshot)):isDemo()?samplePlaces():{list:[],around:[]};
-    places=data.list;placesAround=data.around;placesCredit=data.credit;
+    places=data.list;placesAround=data.around;placesCredit=data.credit;placesRoads=data.roads||[];placesBuilt=data.built||[];placesThings=data.things||[];placesSoil=data.soil||'';
   }catch{placesBroken=true}
 }
-function savePlaces(list,near=placesAround,credit=placesCredit) {
+function savePlaces(list,near=placesAround,credit=placesCredit,roads=placesRoads,built=placesBuilt,things=placesThings,soil=placesSoil) {
   try{
     if(placesBroken||localStorage.getItem(placesKey())!==placesSnapshot){
       loadPlaces();notice('地図を読み直しました。もう一度お試しください。');return false;
     }
-    const data=checkPlaces({list,around:near,credit}), text=JSON.stringify(data);
+    const data=checkPlaces({list,around:near,credit,roads,built,things,soil}), text=JSON.stringify(data);
     if(data.list.length!==places.length)mapView=null;
     localStorage.setItem(placesKey(),text);
-    placesSnapshot=text;places=data.list;placesAround=data.around;placesCredit=data.credit;
+    placesSnapshot=text;places=data.list;placesAround=data.around;placesCredit=data.credit;placesRoads=data.roads;placesBuilt=data.built;placesThings=data.things;placesSoil=data.soil;
     return true;
   }catch{notice('地図を保存できません。名前と場所をご確認ください。');return false}
 }
@@ -547,6 +587,7 @@ function mapPanel() {
   return `<section class="panel map-panel${mapView?' zoomed':''}"><div class="panel-top"><h2>${icon('pin',23)}今日の畑<small>${busy?`${busy}か所`:tasks.length?'':'予定なし'}</small></h2>
       ${isDemo()?`<button class="link" data-action="own-map">${icon('pin',17)}自分の地図</button>`:`<button class="link" data-action="places">${icon('pen',17)}地図を直す</button>`}<button type="button" class="outline map-whole" data-whole>全体に戻す</button></div>
     ${fieldMap()}
+    ${places.some(strollable)?`<button type="button" class="outline stroll-open" data-action="stroll">${icon('walk',24)}道を散歩する</button>`:''}
     ${isDemo()?'<p class="map-note">これは見本の地図です。ここを直しても、自分の畑の地図にはなりません。</p>':''}
     ${missing.length?`<p class="map-note">地図に無い畑の作業もあります：${missing.map(esc).join('、')}</p>`:''}
     ${placesCredit?`<p class="map-credit">${esc(placesCredit)}</p>`:''}</section>`;
@@ -562,8 +603,8 @@ function placeSheet(p,start=null,noting=false) {
   const shots=field?logs().filter(r=>r.photos&&inPlace(r,p)).flatMap(r=>r.photos.map(id=>({id,label:photoLabel(r)}))):[];
   const route=`https://www.google.com/maps/dir/?api=1&destination=${p.at.join('%2C')}`;
   sheet(`${esc(p.name)}${isDemo()?'<small>お試し</small>':''}`,`<div class="sheet-body options">
-    ${field?`<div class="place-ways">${walkable(p)?`<button type="button" id="walk-open">${icon('eye',26)}<span>${walkLand(p)}の中を<wbr>見る</span></button>`:!p.use&&!placeCrop(p)?`<button type="button" id="place-crop">${icon('sprout',24)}<span>${p.house?'使い道':'作物'}を<wbr>決める</span></button>`:''}<button type="button" id="sign-open" aria-expanded="${noting}">${icon('pen',24)}<span>様子を<wbr>メモ</span></button></div>
-    <section class="signs" aria-label="様子をメモ" ${noting?'':'hidden'}></section><p class="sign-tags"></p>`:''}
+    ${strollable(p)?`<div class="place-ways${field?'':' one'}"><button type="button" id="walk-open">${icon('walk',26)}<span>見に行く</span></button>`:field?'<div class="place-ways">':''}${field?`${!p.use&&!placeCrop(p)?`<button type="button" id="place-crop">${icon('sprout',24)}<span>${p.house?'使い道':'作物'}を<wbr>決める</span></button>`:''}<button type="button" id="sign-open" aria-expanded="${noting}">${icon('pen',24)}<span>様子を<wbr>メモ</span></button></div>
+    <section class="signs" aria-label="様子をメモ" ${noting?'':'hidden'}></section><p class="sign-tags"></p>`:strollable(p)?'</div>':''}
     ${stored.length?`<div class="machine-grid" role="group" aria-label="置いてある農機具">${stored.map(machineCard).join('')}</div>`:''}
     ${tasks.length?`<div class="place-tasks">${bundles(tasks).map(([r])=>taskRow(mates(r))).join('')}</div>`:''}
     ${working?`<div class="quick" id="quick"></div>`:''}
@@ -577,8 +618,8 @@ function placeSheet(p,start=null,noting=false) {
   fillPhotos(dialog);
   $('.place-photos')?.addEventListener('click',e=>{const b=e.target.closest('[data-place-shot]');if(b)viewPhotos(shots,+b.dataset.nth)});
   for(const b of dialog.querySelectorAll('#place-edit-open,#place-crop'))b.onclick=()=>editPlace(p);
+  if(strollable(p))$('#walk-open').onclick=()=>openStroll(p);
   if(!field)return;
-  if(walkable(p))$('#walk-open').onclick=()=>openWalk(p);
   const memo=$('#sheet .signs'), tags=()=>{$('.sign-tags').innerHTML=memo.hidden?signsOf(p).map(s=>`<span>${esc(signText(s))}</span>`).join(''):''};
   bindSigns(memo,p);tags();
   $('#sign-open').onclick=e=>{memo.hidden=!memo.hidden;e.currentTarget.setAttribute('aria-expanded',!memo.hidden);tags()};
@@ -623,7 +664,7 @@ function editPlace(p,back=null) {
     writeTimer();render();
     if(back)back();else dialog.close();
     // 作物を決めたら、そのまま畑の中を見られる。
-    const set=picked!==fixed&&!back&&places.find(x=>x.name===name), look=walkable(set)?['中を見る',()=>openWalk(set)]:[];
+    const set=picked!==fixed&&!back&&places.find(x=>x.name===name), look=set&&walkable(set)?['見に行く',()=>openStroll(set)]:[];
     notice(picked===fixed?`「${name}」を保存しました`:use?`「${name}」を${usesOf(p)[use][0]}に決めました`:p.house&&!crop?`「${name}」は使い道を決めないハウスにしました`:crop?`「${name}」の作物を${crops[crop].name}に決めました`:`「${name}」は作物を決めない畑にしました`,...look);
   };
 }
@@ -726,7 +767,7 @@ function managePlaces() {
       <button type="submit" class="primary">${icon('plus',20)}地図に入れる</button>
     </form>
     <button type="button" class="setting" id="place-import">${icon('upload',22)}地図のファイルを読み込む${icon('right')}</button>
-    <input type="file" id="place-file" accept=".json,.kml,.txt,text/plain,application/json,application/vnd.google-earth.kml+xml" hidden>
+    <input type="file" id="place-file" accept=".json,.kml,.txt,text/plain,application/json,application/vnd.google-earth.kml+xml,application/octet-stream" hidden>
   </div>`);
   const redraw=message=>{render();managePlaces();if(message)notice(message)};
   $('#sheet').querySelectorAll('[data-fix]').forEach(b=>b.onclick=()=>editPlace(places[+b.dataset.fix],managePlaces));
@@ -743,7 +784,7 @@ function managePlaces() {
     let ring;
     try{ring=readPoints(f.where.value)}catch(error){return notice(error.message)}
     const kind=f.home.checked?'home':'field', shape=ring.length>2&&kind==='field'?ring:null;
-    const old=places.find(p=>plain(p.name)===plain(name)), next={name,kind,at:ring.length>2?middle(ring):ring[0],shape,crop:old?.crop||'',house:old?.house??houseName.test(name),use:old?.use||''};
+    const old=places.find(p=>plain(p.name)===plain(name)), next={name,kind,at:ring.length>2?middle(ring):ring[0],shape,crop:old?.crop||'',house:old?.house??houseName.test(name),use:old?.use||'',...(old?.look?{look:old.look}:{})};
     // 場所を入れ直しただけで、前に入れた畑の形を消さない。
     if(old?.shape&&!shape&&kind==='field')return notice(`「${old.name}」は形まで入っています。変えるときは、先に地図から外してください。`);
     if(savePlaces(old?places.map(p=>p===old?next:p):[...places,next]))redraw(`「${name}」を地図に入れました`);
@@ -755,22 +796,27 @@ function managePlaces() {
     try{
       if(file.size>4000000)throw Error();
       const text=await file.text();
-      let list,near=placesAround,credit=placesCredit;
+      let list,near=placesAround,credit=placesCredit,roads,built,things,soil,region=null;
       if(!text.trimStart().startsWith('{')){
         const added=text.trimStart().startsWith('<')?readKml(text):readList(text);
         list=[...places.filter(p=>!added.some(a=>plain(a.name)===plain(p.name))),...added];
       }else{
         const data=JSON.parse(text);
         if(data.type!=='hatake-places-v1')throw Error();
-        ({list,around:near,credit}=checkPlaces(data));
+        // 天気の地域を入れてあるファイルなら、まだ選んでいないときだけ使う。
+        if(data.weather!==undefined&&!weatherPlace)region=checkWeatherPlace(data.weather);
+        ({list,around:near,credit,roads,built,things,soil}=checkPlaces(data));
+        // 道の入っていない古いファイルなら、いまの道を残す。
+        if(data.roads===undefined)roads=built=undefined;
+        if(data.things===undefined)things=soil=undefined;
       }
       // 場所を入れ直しても、決めてある作物は残す。
       list=list.map(p=>{
         const old=places.find(x=>plain(x.name)===plain(p.name));
-        return p.crop||p.use||!old?p:{...p,crop:old.crop,use:old.use||''};
+        return {...p,...(p.crop||p.use||!old?{}:{crop:old.crop,use:old.use||''}),...(!p.look&&old?.look?{look:old.look}:{})};
       });
-      confirmSheet('地図のファイルを読み込む',`地図を${list.length}か所にします（今は${places.length}か所）。日誌の記録は変わりません。`,'読み込む',()=>{
-        if(savePlaces(list,near,credit)){dialog.close();navigate('home');notice('地図を読み込みました')}
+      confirmSheet('地図のファイルを読み込む',`地図を${list.length}か所にします（今は${places.length}か所）。日誌の記録は変わりません。${region?`ホームに${region.name}の天気を出します。`:''}`,'読み込む',()=>{
+        if(savePlaces(list,near,credit,roads,built,things,soil)){if(region)setWeatherPlace(region);dialog.close();navigate('home');notice('地図を読み込みました')}
       },false);
     }catch(error){notice(/[ぁ-ん]/.test(error.message)?error.message:'読めないファイルです。畑の名前と角の数字を並べた文章か、GoogleマイマップのKMLを選んでください。')}
     finally{e.target.value=''}

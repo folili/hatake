@@ -93,6 +93,7 @@ const icons = {
   eye:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/>',
   plus:'<path d="M5 12h14M12 5v14"/>', minus:'<path d="M5 12h14"/>', text:'<path d="M3 19 8.5 5 14 19M5 14.5h7M15 19l3-8 3 8m-5-2.5h4"/>', close:'<path d="m6 6 12 12M6 18 18 6"/>',
   right:'<path d="m9 6 6 6-6 6"/>', left:'<path d="m15 6-6 6 6 6"/>', down:'<path d="m6 9 6 6 6-6"/>',
+  walk:'<circle cx="13.2" cy="4" r="2"/><path d="m9 21.5 2.6-6.2L9.4 12l1.1-4.6 2.8.2 2 3.2 3 1.2M7.3 12.2l.9-3.4 2.3-1.4m1.1 7.9 2.9 2.4.8 3.8"/>',
   pin:'<path d="M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/>',
   list:'<rect x="4" y="4.5" width="16" height="17.5" rx="2.8"/><rect x="8" y="2" width="8" height="5" rx="1.5" fill="var(--paper)"/><path d="m8.4 14 2.6 2.5 4.8-5"/>',
   check:'<path d="m4.5 12.5 5 5L20 6.5" stroke-width="2.6"/>',
@@ -110,6 +111,8 @@ const icons = {
   wrench:'<path d="M20.5 6.5 17 10l-3-3 3.5-3.5a5.5 5.5 0 0 0-7.2 7L3.5 17.3a2.25 2.25 0 0 0 3.2 3.2l6.8-6.8a5.5 5.5 0 0 0 7-7.2Z"/>',
   gauge:'<path d="M4.5 18.5a9.5 9.5 0 1 1 15 0M12 14l4-5"/><circle cx="12" cy="14.5" r="1.6"/>',
   snow:'<path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9.5 3.5 12 6l2.5-2.5m-5 17L12 18l2.5 2.5M3 10.5l3.4-1L5.5 6m13 12-.9-3.5 3.4-1m-18 0 3.4 1-.9 3.5m13-12-.9 3.5 3.4 1"/>',
+  send:'<path d="m21 3-9.5 9.5M21 3l-6 18-3.5-8.5L3 9Z"/>',
+  drop:'<path d="M12 3s7 7.6 7 12a7 7 0 0 1-14 0c0-4.4 7-12 7-12Z" fill="currentColor"/>',
   grass:'<path d="M12 20V8m0 12c0-6-2-9-6-11m6 11c0-6 2-9 6-11M3 20.5h18"/>'
 };
 const $ = s => document.querySelector(s);
@@ -399,6 +402,7 @@ function save(rows,config=null) {
     if(config){boardSnapshot=nextBoard;applyBoard(config)}
     snapshot = next;
     entries = rows;
+    if(!config)keepBackup();
     return true;
   } catch {
     notice('保存できません。入力内容とブラウザの空き容量をご確認ください。');
@@ -411,6 +415,8 @@ function notice(message,label='',action=null) {
     const node = $('#dialog-error');
     if(node) {node.textContent=message; node.hidden=false; node.scrollIntoView({block:'nearest'});return}
   }
+  const over=walker.open?walker:document.body;
+  if(toast.parentNode!==over)over.append(toast);
   toast.textContent=message;
   if(action){
     const button=document.createElement('button');
@@ -453,6 +459,7 @@ window.addEventListener('popstate',e=>{
 });
 function navigate(next,key='') {
   if(dialog.open)dialog.close();
+  if(walker.open)walker.close();
   timerEdit=null;
   mapView=null;
   if(location.hash==='#timer'&&next!=='timer'&&location.protocol!=='file:')history.replaceState(null,'',location.pathname+location.search);
@@ -660,28 +667,19 @@ function homeNotes() {
     <button class="outline" data-action="mode">自分の畑で始める</button></div>`;
   return '';
 }
-// 1日の終わりに見る所に出す。
-function backupNote() {
-  if(isDemo()||needsInstall())return '';
-  // 記録はこの端末の中だけにあるので、10件を超えたら月に一度バックアップを勧める。
-  const b=backupState();
-  if(entries.length<10||b.later>today()||b.last>addDays(today(),-30))return '';
-  return `<div class="note-bar" id="backup-note"><span>${b.last?`前のバックアップは${md(b.last)}です。`:'まだバックアップがありません。'}記録はこの端末の中だけに入っています。</span>
-    <span class="note-buttons"><button class="outline" data-action="backup">バックアップを保存</button><button class="link" data-action="backup-later">あとで</button></span></div>`;
-}
 function homeScreen() {
   const t=today(), records=logs().filter(r=>activeCrops.includes(r.crop)), before=bundles(records.filter(r=>r.date<t)).slice(0,4);
   // 農機具の整備も、日にちを決めた物とその日に済ませた物を、同じ数に入れる。
   const tasks=bundles(homeTasks(t)), works=logsOf().filter(r=>r.date===t).length, total=tasks.length+datedDues(t).length+works, n=tasks.filter(list=>list[0].done).length+works;
   const head=`<div class="home">${timerBanner()}<section class="hero">
-    <div class="hero-text"><div class="year">${t.slice(0,4)}年</div>
-      <h1>${md(t)}<span>（${dayName(t)}）</span></h1>
-      ${total?`<div class="progress-text"><strong>今日の作業</strong><span><b>${n}</b> / ${total} 件完了</span></div>
-        <progress aria-label="今日の作業の進み具合" max="${total}" value="${n}"></progress>`:
-        activeCrops.length?`<button class="hero-link" data-action="plan">${icon('plus',18)}今日の予定を追加</button>`:'<strong>作物を選んで始めましょう</strong>'}
+    <div class="hero-text"><div><div class="year">${t.slice(0,4)}年</div>
+      <h1>${md(t)}<span>（${dayName(t)}）</span></h1></div>
+      ${total?`<div class="hero-day"><div class="progress-text"><strong><i>今日の</i>作業</strong><span><b>${n}</b> / ${total} 件完了</span></div>
+        <progress aria-label="今日の作業の進み具合" max="${total}" value="${n}"></progress></div>`:
+        activeCrops.length?`<button class="hero-link" data-action="plan">${icon('plus',18)}<span><i>今日の</i>予定を追加</span></button>`:'<strong class="hero-day">作物を選んで始めましょう</strong>'}
     </div>
   </section>
-  ${homeNotes()}${machineAlert()}`;
+  ${weatherPanel()}${homeNotes()}${machineAlert()}`;
   const bar=`<div class="board-bar">
     <h2>${icon('pen',22)}作業を記録</h2>
     <button class="link" data-action="manage-crops">${icon('pen',17)}作物を選ぶ</button>
@@ -1021,79 +1019,29 @@ function reopenDraft() {
     if(dialog.open)notice('書きかけの入力を戻しました。今の写真が入っていなければ、もう一度撮ってください。');
   }catch{}
 }
-let packingBackup=false;
-async function saveBackup() {
-  if(packingBackup)return;
-  const data={type:'hatake-v1',mode,entries,board,...(placesBroken?{}:{places:{list:places,around:placesAround,credit:placesCredit}}),
-    ...(machineBroken?{}:{machines:{list:machines,logs:machineLogs}}),...(signBroken?{}:{signs})};
-  const names=photoNames([...entries.map(r=>({...r,where:r.field})),...machineLogs.map(r=>({...r,where:machineOf(r.machine).name})),
-    ...machines.map(m=>({date:'農機具',where:m.name,work:'',photos:m.photos}))]), count=Object.keys(names).length;
-  if(count){
-    packingBackup=true;
-    notice(`写真${count}枚を入れて、バックアップを作っています…`);
-    try{
-      const {blob,lost}=await backupWithPhotos(data,names);
-      download(blob,'バックアップ.zip','application/zip');
-      notice(lost?`バックアップを保存しました。写真${lost}枚は見つからず、入っていません。`:`写真${count}枚も入れて、バックアップを保存しました`);
-    }catch{
-      notice('写真入りのバックアップを作れませんでした。端末の空き容量を確かめて、もう一度お試しください。');
-      return;
-    }finally{packingBackup=false}
-  }else download(JSON.stringify(data),'バックアップ.json','application/json');
-  setBackup({last:today(),later:''});
-  if(page==='home'&&!dialog.open)render();
-}
 function settings() {
-  const last=backupState().last;
+  const last=lastBackup();
   sheet('設定とデータ管理',`<div class="sheet-body options">
     <button class="setting" data-action="manage-crops">${icon('sprout',22)}今の作物を選ぶ${icon('right')}</button>
     <button class="setting" data-action="places">${icon('pin',22)}畑の地図${icon('right')}</button>
     ${activeCrops.includes(fridgeCrop)||fridgeState().list.length?`<button class="setting" data-fridge>${icon('snow',22)}冷蔵庫のキウイ${icon('right')}</button>`:''}
+    <button class="setting" data-action="weather-place">${icon('drop',22)}天気の地域${weatherPlace?`<small>${esc(weatherPlace.name)}</small>`:''}${icon('right')}</button>
     <button class="setting" data-page="machines">${icon('wrench',22)}農機具${icon('right')}</button>
     <button class="setting" data-action="mode">${icon('sprout',22)}${isDemo()?'お試し中・自分の畑に切り替える':'お試しに切り替える'}${icon('right')}</button>
     <p>現在は${isDemo()?'お試し':'自分の畑'}のデータです。記録はこのブラウザ内に保存されます。機種変更やブラウザのデータを消す前にバックアップしてください。${last?`前のバックアップは${md(last)}です。`:''}</p>
     ${matchMedia('(pointer:coarse)').matches?`<button class="setting" data-action="text-size">${icon('text',22)}文字の大きさ：${bigText()?'大きめ':'標準'}<small>押すと${bigText()?'標準':'大きめ'}に</small>${icon('right')}</button>`:''}
+    ${backupSettings()}
     <button class="setting" data-action="backup">${icon('download',22)}記録と写真をバックアップ</button>
     <button class="setting" data-action="import">${icon('upload',22)}バックアップから復元</button>
-    <input type="file" accept=".json,.zip,application/json,application/zip" id="restore-file" hidden>
+    <input type="file" accept=".json,.zip,.txt,application/json,application/zip,text/plain,application/octet-stream" id="restore-file" multiple hidden>
     <button class="setting" data-action="allcsv">${icon('book',22)}作業日誌をCSVで保存</button>
     ${isDemo()?'<button class="link" data-action="reset">お試しの見本を初期状態に戻す</button>':''}
     </div>`);
   $('#restore-file').addEventListener('change',async e=>{
-    const file=e.target.files[0];
-    if(!file)return;
+    const files=[...e.target.files];
+    if(!files.length)return;
     try {
-      // 写真入りは ZIP。写真が無ければ、記録だけの JSON。
-      const zipped=new Uint8Array(await file.slice(0,2).arrayBuffer()).join()==='80,75', box=zipped?await unzip(file):null;
-      if((box?box.size('記録.json'):file.size)>10000000)throw Error();
-      const data=JSON.parse(box?new TextDecoder().decode(await box.open('記録.json')):await file.text());
-      if(data.type!=='hatake-v1'||!['demo','own'].includes(data.mode))throw Error();
-      if(data.mode!==mode) {notice(`このファイルは「${data.mode==='own'?'自分の畑':'お試し'}」用です。先に切り替えてください。`);return}
-      const restored=buildBoard(data.board===undefined?board:data.board);
-      const replacement=validated(data.entries,restored.keys);
-      const map=data.places===undefined?null:checkPlaces(data.places), tools=data.machines===undefined?null:checkMachines(data.machines), seen=data.signs===undefined?null:checkSigns(data.signs), shots=checkPhotoNames(data.photos,box);
-      if(timerDraft&&!restored.keys.includes(timerDraft.crop)&&timerInProgress(timerDraft)){
-        notice('入力中の箱詰めを保存してから復元してください。');return;
-      }
-      confirmSheet('バックアップから復元',`今の${entries.length}件をファイルの${replacement.length}件に置き換えます。${data.board?'作物の表示も復元します。':''}${map?'畑の地図も復元します。':''}${tools?`農機具は${tools.list.length}台になります。`:''}${shots.length?`写真${shots.length}枚も入れます。`:''}元には戻せません。`,'置き換える',async()=>{
-        const button=$('#confirm');
-        if(shots.length){
-          // 写真を先に入れる。途中でだめになっても、今の記録はそのまま残る。
-          button.disabled=true;button.textContent='写真を入れています…';photoRestoring=true;
-          try{await restorePhotos(shots,box)}
-          catch{
-            button.disabled=false;button.textContent='置き換える';
-            return notice('写真を入れられませんでした。端末の空き容量を確かめてください。今の記録は変えていません。');
-          }finally{photoRestoring=false}
-          if(!button.isConnected||!dialog.open)return;
-        }
-        if(!save(replacement,restored))return;
-        if(map&&!placesBroken)savePlaces(map.list,map.around,map.credit);
-        if(tools&&!machineBroken)saveMachines(tools.list,tools.logs);
-        if(seen&&!signBroken)saveSigns(seen);
-        if(timerDraft&&!cropKeys.includes(timerDraft.crop)){timerDraft=null;writeTimer()}
-        dialog.close();navigate('home');notice('復元しました');
-      });
+      await restoreFrom(files);
     } catch {notice('農作業日誌のバックアップファイルを選んでください。')}
     finally {e.target.value=''}
   });
@@ -1208,16 +1156,22 @@ document.addEventListener('click',e=>{
     case 'day-log': quickSheet({date:selected});break;
     case 'today': selected=today();render();break;
     case 'settings': settings();break;
+    case 'weather': weatherSheet();break;
+    case 'weather-place': weatherPlaceSheet();break;
+    case 'weather-again': refreshWeather(true);break;
     case 'manage-crops': manageCrops();break;
     case 'mode': switchMode();break;
     case 'close': dialog.close();break;
     case 'csv': csv(filteredLogs(),filteredSigns());break;
     case 'allcsv': csv(logs(),[...signs].sort(byDate));break;
     case 'places': managePlaces();break;
+    case 'stroll': openStroll();break;
     case 'own-map': switchMode(true);break;
     case 'install': installGuide();break;
     case 'backup': saveBackup();break;
-    case 'backup-later': setBackup({later:addDays(today(),7)});render();break;
+    case 'backup-later': setBackup({later:addDays(today(),canSend?3:7)});render();break;
+    case 'send': sendSheet();break;
+    case 'auto-keep': setBackup({auto:backupState().auto==='off'?'':'off'});settings();break;
     case 'text-size':
       try{localStorage.setItem(textKey,bigText()?'normal':'large')}catch{notice('設定を保存できません。');break}
       location.reload();break;
@@ -1273,8 +1227,11 @@ dialog.addEventListener('close',()=>{
     }
   } catch {}
   guard?.();
+  walkLogged();
 });
-document.addEventListener('visibilitychange',()=>{refreshDate();comeBack();tickTimer()});
+document.addEventListener('visibilitychange',()=>{refreshDate();comeBack();tickTimer();refreshWeather()});
+addEventListener('online',()=>refreshWeather(true));
+setInterval(()=>refreshWeather(),300000);
 setInterval(()=>{if(timerDraft?.phase==='running'&&!timerEdit)tickTimer()},500);
 setInterval(refreshDate,60000);
 // 自分の畑の記録を、空き容量が減ったときに端末が勝手に消さないよう頼んでおく。
@@ -1282,6 +1239,7 @@ function keepStorage(){
   if(!isDemo())navigator.storage?.persist?.().catch(()=>{});
 }
 loadData();
+loadWeather();
 startSitting();
 keepStorage();
 if(location.hash==='#timer')page='timer';
@@ -1290,6 +1248,7 @@ if(knownFilter(history.state?.crop)&&page==='journal')filter.crop=history.state.
 try{history.replaceState({page,crop:filter.crop},'')}catch{}
 window.addEventListener('hashchange',()=>{if(location.hash==='#timer')navigate('timer')});
 render();
+refreshWeather();
 reopenDraft();
 setTimeout(sweepPhotos,8000);
 if('serviceWorker' in navigator && location.protocol!=='file:') {

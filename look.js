@@ -18,10 +18,8 @@ function walkCrop(p) {
 }
 const walkable=p=>p?.kind==='field'&&!!p.shape&&!!walkCrop(p);
 const walkLand=p=>p.house?'ハウス':walkCrop(p)==='rice'?'田んぼ':'畑';
-// 選べる季節。田んぼと野菜は、次に植えるまでの間も長いので、1つ足す。
+// 1年の見た目。田んぼと野菜は、次に植えるまでの間も長いので、1つ足す。
 const walkSteps=crop=>crop==='garden'?gardenYear.map(([name])=>({name})):crop==='kiwi'?growViews.kiwi.steps:[...growViews[crop].steps,crop==='rice'?{name:'刈ったあと',bare:true,tilled:'田起こしのあと'}:{name:'植える前',bare:true,tilled:'耕したあと'}];
-// 季節のボタンの文字。文字を大きくした小さい画面でも、3文字ずつ2段に入れる。
-const walkButton=name=>({'つぼみが見える':'つぼみ','枝が分かれる':'枝<wbr>分かれ'})[name]||name.replace(/([がを]|刈った|植え(?=付)|植える|間引き|大きく|本に)/,'$1<wbr>');
 const walkName=(step,state)=>!step.bare?growName(step):state?.flooded?'代かきのあと':state?.ready?state.mulch?'マルチを張ったあと':'うねを立てたあと':state?.tilled?step.tilled:step.name;
 // いまの季節。記録が無ければ、このあたりの米作りの時期で決める。
 function walkNow(p,crop=walkCrop(p)) {
@@ -78,63 +76,73 @@ function walkState(p,crop=walkCrop(p)) {
   const cut=last(120,'剪定'), clean=last(120,'枝の片づけ');
   return {pruned:!!cut,cuttings:!!cut&&!(clean&&clean.date>=cut.date)&&daysFrom(cut.date,today())<=45,reaped:!!last(45,'収穫'),...signs};
 }
+// 形の決まっていない家は、よくある大きさの箱にする。
+const walkBlock=([x,y])=>[[x-7,y-4.5],[x+7,y-4.5],[x+7,y+4.5],[x-7,y+4.5]], walkBuilding=q=>q.house?'house':/(小屋|倉庫|納屋|作業場)$/.test(q.name)?'shed':'home';
 // 地図の緯度と経度を、畑のまん中からの距離（東・北、m）に直す。
+// 建物の見た目と置き物を、3Dの長さ（m）に直す。
+const walkLook=(l,ring)=>l?{look:{...l,...(l.parts?{parts:l.parts.map(ring)}:{})}}:{};
+const walkThings=(m,near)=>placesThings.map(t=>({...t,...(t.at?{at:m(t.at)}:{}),...(t.line?{line:t.line.map(m)}:{}),...(t.ring?{ring:t.ring.map(m)}:{})})).filter(t=>near(t.at?[t.at]:t.line||t.ring));
 function walkPlan(p) {
   const [lat,lon]=middle(p.shape), k=111320*Math.cos(lat*Math.PI/180), m=q=>[(q[1]-lon)*k,(q[0]-lat)*110540], ring=q=>q.map(m);
   const near=places.filter(q=>q!==p&&Math.hypot(...m(q.at))<230), crop=walkCrop(p), own=ring(p.shape), month=+today().slice(5,7), green=month>3&&month<11;
   const soil={rice:green?['#b9cf8d',1]:['#d0bf98',.25],rest:['#c0bf94',.8],kiwi:['#c4bd9c',.5]};
-  const house=q=>q.house||q.kind==='home', block=([x,y])=>[[x-7,y-4.5],[x+7,y-4.5],[x+7,y+4.5],[x-7,y+4.5]];
+  const house=q=>q.house||q.kind==='home';
   // 田んぼからは、となりの田んぼも稲まで描く。
   const drawn=q=>placeFixed(q)==='kiwi'||crop==='rice'&&placeFixed(q)==='rice';
   // すぐそばの野菜の畑は、うねと株まで描く。
   const veg=q=>walkCrop(q)==='garden'||Object.hasOwn(vegYear,walkCrop(q)), gap=r=>Math.min(...r.flatMap(a=>own.map(b=>Math.hypot(a[0]-b[0],a[1]-b[1]))));
-  return {crop,m,back:([x,y])=>[lat+y/110540,lon+x/k],field:{name:p.name,ring:own,house:!!p.house},
+  return {crop,m,back:([x,y])=>[lat+y/110540,lon+x/k],field:{name:p.name,ring:own,house:!!p.house,look:p.look},soil:placesSoil,things:walkThings(m,r=>r.some(q=>Math.hypot(...q)<90)),
     ...crop==='garden'?{parts:walkParts(p),months:gardenYear.map(([,month])=>month)}:Object.hasOwn(vegYear,crop)?{months:vegYear[crop].months}:{},
     vegs:near.filter(q=>q.shape&&!house(q)&&veg(q)).map(q=>({q,ring:ring(q.shape)})).filter(f=>gap(f.ring)<40).sort((a,b)=>gap(a.ring)-gap(b.ring)).slice(0,3).map(f=>({ring:f.ring,parts:walkParts(f.q)})),
     next:near.filter(walkable).map(q=>({place:q,name:q.name,ring:ring(q.shape)})),
     kiwis:near.filter(q=>q.shape&&!house(q)&&placeFixed(q)==='kiwi').map(q=>ring(q.shape)),
+    kiwiLooks:near.filter(q=>q.shape&&!house(q)&&placeFixed(q)==='kiwi').map(q=>q.look),
     rices:crop==='rice'?near.filter(q=>q.shape&&!house(q)&&placeFixed(q)==='rice').map(q=>ring(q.shape)):[],
     fields:[...placesAround.map(ring).filter(r=>r.some(q=>Math.hypot(...q)<230)).map(r=>({ring:r,color:'#cfc1a2',grass:.35,around:true})),
       ...near.filter(q=>q.shape&&!house(q)&&!drawn(q)).map(q=>{const [color,grass]=soil[q.use==='rest'?'rest':placeFixed(q)]||['#cdb99c',.15];return {ring:ring(q.shape),color,grass}})],
-    houses:near.filter(house).map(q=>({ring:q.shape?ring(q.shape):block(m(q.at)),type:q.house?'house':/(小屋|倉庫|納屋|作業場)$/.test(q.name)?'shed':'home'}))};
+    houses:[...near.filter(house).map(q=>({ring:q.shape?ring(q.shape):walkBlock(m(q.at)),type:walkBuilding(q),...walkLook(q.look,ring)})),
+      ...placesBuilt.filter(b=>b.look).map(b=>({ring:ring(b.shape),type:b.type,...walkLook(b.look,ring)})).filter(b=>b.ring.some(q=>Math.hypot(...q)<230))]};
 }
+// 下に置く、いまを記録する2つのボタン。3Dを出せない端末でも使える。
+const walkDo=()=>`<div class="walk-do"><button type="button" data-walk-memo hidden>${icon('pen',24)}<span>様子を<wbr>メモ</span></button><button type="button" data-walk-log hidden>${icon('check',24)}<span>作業を<wbr>記録</span></button></div>`;
+// 画面の下でボタンと案内がふさぐ高さ。進む矢印は、これより上に見えるように置く。
+const walkFoot=hint=>walker.querySelector('.walk-do').offsetHeight+(hint&&innerHeight>480?118:34);
+const walkDoing=on=>walker.querySelectorAll('.walk-do button').forEach(b=>{b.hidden=!on});
 function openWalk(p,from=null) {
   walking?.view?.close();
-  const run=walking={place:p}, steps=walkSteps(walkCrop(p)), now=walkNow(p), land=walkLand(p);
-  Object.assign(run,{steps,now,stage:now});
+  const now=walkNow(p), run=walking={place:p,rows:entries,step:walkSteps(walkCrop(p))[now]}, land=walkLand(p);
+  leaveToast();
   walker.innerHTML=`<canvas aria-label="${esc(p.name)}の中の3Dの景色。矢印キーでも動けます" tabindex="0" autofocus></canvas>
     <div class="walk-top"><p id="walk-label">${esc(p.name)}<small></small></p><button type="button" class="icon-btn" data-walk-close aria-label="${land}の景色を閉じる">${icon('close',26)}</button></div>
-    <div class="walk-map" aria-hidden="true"></div><p class="walk-tags"></p><button type="button" class="walk-memo" data-walk-memo hidden>${icon('pen',22)}メモ</button><div class="walk-next"></div><button type="button" class="walk-back" data-walk-back hidden>${icon('back',22)}ふり返る</button><p class="walk-note" role="status">${land}の景色を作っています…</p>
-    <div class="walk-steps" role="group" aria-label="季節" style="--n:${steps.length}">${steps.map((s,i)=>`<button type="button" data-walk-stage="${i}">${walkButton(s.name)}${i===now?'<em>いま</em>':''}</button>`).join('')}</div>
+    <div class="walk-map" aria-hidden="true"></div><p class="walk-tags"></p><div class="walk-ways"><button type="button" data-walk-out>${icon('back',22)}道へ出る</button></div><div class="walk-next"></div><button type="button" class="walk-back" data-walk-back hidden>${icon('back',22)}ふり返る</button><p class="walk-note" role="status">${land}の景色を作っています…</p>
+    ${walkDo()}
     <section class="walk-panel" aria-label="様子をメモ" hidden><div class="walk-panel-top"><b>様子をメモ</b><button type="button" class="link" data-walk-memo>閉じる</button></div><div class="signs"></div></section>`;
   if(!walker.open)walker.showModal();
+  walkDoing(true);bringToast();
+  // メモを付けたら、いまの景色がすぐ変わる。押した印を先に見せてから、景色を作り直す。
+  bindSigns(walker.querySelector('.signs'),p,{list:false,changed:()=>{
+    drawWalk();requestAnimationFrame(()=>setTimeout(()=>{if(walking===run)run.view?.update(walkState(p))}));
+  }});
   const note=walker.querySelector('.walk-note'), fail=()=>{if(walking===run){run.view?.close();run.view=null;note.hidden=false;note.textContent='この端末では、3Dの景色を表示できませんでした。'}};
   // 先に「作っています」を描いてから、重い組み立てに入る。
   loadWalk().then(kit=>new Promise(done=>requestAnimationFrame(()=>setTimeout(()=>done(kit))))).then(kit=>{
     if(walking!==run)return;
     const plan=run.plan=walkPlan(p), canvas=walker.querySelector('canvas');
-    run.view=kit.open(canvas,{...plan,stage:now,month:+today().slice(5,7),state:walkState(p),foot:walker.querySelector('.walk-steps').offsetHeight+34,still:matchMedia('(prefers-reduced-motion: reduce)').matches,
+    run.view=kit.open(canvas,{...plan,stage:now,month:+today().slice(5,7),state:walkState(p),foot:walkFoot(walkHint()),still:matchMedia('(prefers-reduced-motion: reduce)').matches,
       ...from?{start:plan.m(from.at),yaw:from.yaw}:{}},{turn:walkTurn,move:walkMoved,lost:fail});
     walker.querySelector('.walk-map').innerHTML=walkMap(plan);
     walker.querySelector('.walk-next').innerHTML=plan.next.map((n,i)=>`<button type="button" data-walk-next="${i}" hidden>${esc(n.name)}へ${icon('right',18)}</button>`).join('');
     note.textContent=walkHint()?'なぞると、見回せます\n矢印を押すと、進みます':'';note.hidden=!note.textContent;
-    // メモを付けたら、いまの景色がすぐ変わる。
-    bindSigns(walker.querySelector('.signs'),p,{list:false,changed:()=>{
-      run.stage=run.now;drawWalk();
-      // 押した印を先に見せてから、景色を作り直す。
-      requestAnimationFrame(()=>setTimeout(()=>{if(walking===run)run.view?.update(walkState(p))}));
-    }});
     drawWalk();walkTurn(run.view.where());
   }).catch(fail);
   drawWalk();
 }
 const walkHint=()=>{try{return !localStorage.getItem(storageKey+'walked')}catch{return true}};
 function drawWalk() {
-  const {stage,view,place,now,steps}=walking;
-  walker.querySelector('.walk-memo').hidden=!view;
-  walker.querySelector('.walk-tags').innerHTML=stage===now?signsOf(place).map(s=>`<span>${esc(signText(s))}</span>`).join(''):'';
-  walker.querySelector('#walk-label small').textContent=walkName(steps[stage],stage===now&&walkState(place));
-  walker.querySelectorAll('[data-walk-stage]').forEach((b,i)=>{b.setAttribute('aria-pressed',i===stage);b.disabled=!view});
+  if(walking.site)return drawStroll();
+  const {place,step}=walking;
+  walker.querySelector('.walk-tags').innerHTML=signsOf(place).map(s=>`<span>${esc(signText(s))}</span>`).join('');
+  walker.querySelector('#walk-label small').textContent=walkName(step,walkState(place));
 }
 // いる場所と向きの小さな地図。
 function walkMap({field,kiwis,rices,fields,houses}) {
@@ -149,7 +157,7 @@ function walkTurn(at) {
   walker.querySelector('.me')?.setAttribute('transform',`translate(${at.x.toFixed(2)} ${(-at.y).toFixed(2)}) rotate(${(-at.yaw*180/Math.PI).toFixed(1)})`);
   walker.querySelector('.walk-back').hidden=!at.stuck;
   // となりの畑の名前は、その畑が見える所に出す。重なる時は、近い畑を残す。ほかのボタンの上にも出さない。
-  const taken=['.walk-memo','.walk-map'].map(q=>walker.querySelector(q)).map(b=>({left:b.offsetLeft+b.offsetWidth/2,y:b.offsetTop+b.offsetHeight/2,w:b.offsetWidth/2+8,h:b.offsetHeight/2})), mid=n=>n.ring.reduce((s,c)=>[s[0]+c[0]/n.ring.length,s[1]+c[1]/n.ring.length],[0,0]);
+  const taken=['.walk-ways','.walk-map'].map(q=>walker.querySelector(q)).map(b=>({left:b.offsetLeft+b.offsetWidth/2,y:b.offsetTop+b.offsetHeight/2,w:b.offsetWidth/2+8,h:b.offsetHeight/2})), mid=n=>n.ring.reduce((s,c)=>[s[0]+c[0]/n.ring.length,s[1]+c[1]/n.ring.length],[0,0]);
   run.plan.next.map((n,i)=>({i,q:mid(n)})).sort((a,b)=>Math.hypot(a.q[0]-at.x,a.q[1]-at.y)-Math.hypot(b.q[0]-at.x,b.q[1]-at.y)).forEach(({i,q})=>{
     const b=walker.querySelector(`[data-walk-next="${i}"]`);
     if(!b)return;
@@ -169,23 +177,42 @@ function walkMoved() {
 }
 // メモの紙で下半分が隠れる間は、うつむいて地面を見せる。閉じたら元の高さに戻す。
 function walkMemo() {
-  const panel=walker.querySelector('.walk-panel'), {view}=walking, {yaw,pitch}=view.where();
+  const panel=walker.querySelector('.walk-panel'), {view}=walking;
   panel.hidden=!panel.hidden;
+  if(!view)return;
+  const {yaw,pitch}=view.where();
   if(!panel.hidden){walking.pitch=pitch;view.look(yaw,-.5)}
   else if(pitch===-.5)view.look(yaw,walking.pitch);
 }
+// 作業を記録する紙を、景色の上に出す。
+function walkLog(p,start=null) {
+  if(dialog.open)dialog.close();
+  if(!activeCrops.length)return manageCrops(()=>walkLog(p));
+  sheet(`${esc(p.name)}${isDemo()?'<small>お試し</small>':''}`,'<div class="sheet-body"><div class="quick" id="quick"></div></div>','large');
+  bindQuick(start||quickStart({place:p}));
+}
+// 記録し終わって紙を閉じたら、書いた作業を景色にも出す。
+function walkLogged() {
+  const run=walking;
+  if(dialog.open||!run||run.rows===entries)return;
+  if(run.site)return strollRenew();
+  if(!walkable(run.place))return openStroll(run.place);
+  const at=run.view?.where();
+  openWalk(run.place,at?{at:run.plan.back([at.x,at.y]),yaw:at.yaw}:null);
+}
+// 知らせは、景色を開いている間はその上に出す。景色を作り直すときは、元の場所へ戻しておく。
+function leaveToast() {if(walker.contains(toast))document.body.append(toast)}
+function bringToast() {if(!toast.hidden)walker.append(toast)}
 walker.addEventListener('click',e=>{
   const b=e.target.closest('button'), view=walking?.view;
   if(!b)return;
   if(b.dataset.walkClose!==undefined)return walker.close();
+  if(b.dataset.walkOut!==undefined)return openStroll(walking.place);
+  const place=walking?.site?strollHere():walking?.place;
+  if(b.dataset.walkLog!==undefined&&place)return walkLog(place);
+  if(b.dataset.walkMemo!==undefined){walking.site?strollMemo():walkMemo();const panel=walker.querySelector('.walk-panel');(panel.hidden?walker.querySelector('.walk-do [data-walk-memo]'):panel.querySelector('button')).focus({preventScroll:true});return}
   if(!view)return;
   if(b.dataset.walkBack!==undefined){view.back();return walker.querySelector('canvas').focus({preventScroll:true})}
-  if(b.dataset.walkStage) {
-    const run=walking, note=walker.querySelector('.walk-note'), stage=run.stage=+b.dataset.walkStage;
-    drawWalk();note.textContent='季節を変えています…';note.hidden=false;
-    requestAnimationFrame(()=>setTimeout(()=>{if(walking!==run||run.stage!==stage||!run.view)return;run.view.stage(stage);note.hidden=true}));
-  }
-  if(b.dataset.walkMemo!==undefined){walkMemo();const panel=walker.querySelector('.walk-panel');(panel.hidden?walker.querySelector('.walk-memo'):panel.querySelector('button')).focus({preventScroll:true})}
   if(b.dataset.walkNext){const {place}=walking.plan.next[+b.dataset.walkNext],at=view.where();openWalk(place,{at:walking.plan.back([at.x,at.y]),yaw:at.yaw})}
 });
 walker.addEventListener('keydown',e=>{
@@ -195,4 +222,4 @@ walker.addEventListener('keydown',e=>{
   if(turn)view.turn(turn);else view.step(go);
 });
 // 閉じた知らせは遅れて届く。その間に次の畑を開いていたら、消さない。
-walker.addEventListener('close',()=>{if(walker.open)return;walking?.view?.close();walking=null;walker.innerHTML=''});
+walker.addEventListener('close',()=>{if(walker.open)return;walking?.view?.close();walking=null;leaveToast();walker.innerHTML=''});

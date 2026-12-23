@@ -1,11 +1,11 @@
 // 版の名前は bundle.cjs が中身から付ける。手で直さない。
-const cacheName = 'hatake-7396dddc5d75';
+const cacheName = 'hatake-50a80eb2210f';
 // 畑の3Dの絵は大きいので別に置き、絵が変わったときだけ取り直す。無くても画面は開く。
 const viewName = 'hatake-view-e3eaf85074df';
 const views = ['./assets/grow/negi.webp','./assets/grow/kiwi.webp','./assets/grow/carrot.webp','./assets/grow/onion.webp','./assets/grow/rice.webp','./assets/grow/hakusai.webp',
   './assets/grow/daikon.webp','./assets/grow/potato.webp','./assets/grow/cabbage.webp','./assets/grow/lettuce.webp','./assets/grow/spinach.webp','./assets/grow/broccoli.webp',
   './assets/grow/tomato.webp','./assets/grow/nasu.webp','./assets/grow/cucumber.webp','./assets/grow/piman.webp','./assets/grow/satoimo.webp'];
-const files = ['./','./index.html','./early.js','./app.js','./timer.js','./map.js','./photo.js','./machine.js','./fridge.js','./signs.js','./quick.js','./look.js','./walk.js','./style.css','./manifest.webmanifest',
+const files = ['./','./index.html','./early.js','./app.js','./timer.js','./map.js','./photo.js','./machine.js','./fridge.js','./signs.js','./quick.js','./look.js','./stroll.js','./weather.js','./backup.js','./walk.js','./style.css','./manifest.webmanifest',
   './assets/mark.svg','./assets/farm.webp','./assets/negi.svg','./assets/kiwi.svg','./assets/carrot.svg','./assets/onion.svg','./assets/rice.svg',
   './assets/hakusai.svg','./assets/daikon.svg','./assets/potato.svg','./assets/garden.svg','./assets/cabbage.svg','./assets/lettuce.svg','./assets/spinach.svg','./assets/broccoli.svg',
   './assets/tomato.svg','./assets/nasu.svg','./assets/cucumber.svg','./assets/piman.svg','./assets/satoimo.svg','./assets/stake.svg','./assets/sprout.svg',
