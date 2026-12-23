@@ -24,30 +24,32 @@ function checkRing(ring,max) {
   if(!Array.isArray(ring)||ring.length<3||ring.length>max)throw Error();
   return ring.map(checkPoint);
 }
-// 道の種類：農道・庭・舗装・歩道・横断歩道
-const roadKinds=['path','yard','road','side','cross'];
+// 道の種類：農道・庭・舗装・歩道・横断歩道・形を描かない歩ける所
+const roadKinds=['path','yard','road','side','cross','foot'];
 // 散歩の3Dだけで使う見た目。使う項目と、数の幅・色の書き方を決めておき、外れたファイルは読まない。
 const within=(v,[lo,hi])=>{if(typeof v!=='number'||!(v>=lo&&v<=hi))throw Error();return v}, oneOf=(v,list)=>{if(!list.includes(v))throw Error();return v};
 const hue=v=>{if(typeof v!=='string'||!/^#[0-9a-f]{6}$/i.test(v))throw Error();return v}, some=(v,most)=>{if(!Array.isArray(v)||v.length>most)throw Error();return v}, flag=v=>oneOf(v,[true,false]);
+// 知らない項目があれば、このアプリより新しいファイル。黙って捨てると、入ったように見えてしまう。
+const newerMap='このファイルは、新しい版の農作業日誌で読み込めます。アプリを閉じて、開き直してから、もう一度選んでください。';
 const checked=(value,rules)=>{
   if(!value||typeof value!=='object'||Array.isArray(value))throw Error();
-  return Object.fromEntries(Object.entries(value).map(([k,v])=>{if(!Object.hasOwn(rules,k))throw Error();return [k,rules[k](v)]}));
+  return Object.fromEntries(Object.entries(value).map(([k,v])=>{if(!Object.hasOwn(rules,k))throw Error(newerMap);return [k,rules[k](v)]}));
 };
 const span=(lo,hi)=>v=>within(v,[lo,hi]), degrees=span(-360,360), edges=v=>some(v,40).map(span(0,300));
 const lookRules={
   high:span(.5,20),rise:span(0,8),over:span(0,3),side:span(.5,4),skirt:span(0,3),floors:v=>oneOf(v,[1,2,3,4]),face:degrees,
-  wall:hue,base:hue,box:hue,sash:hue,roof:hue,band:hue,trim:hue,lining:hue,tape:hue,post:hue,
+  story:span(2,5),clad:flag,glaze:hue,wall:hue,base:hue,box:hue,sash:hue,roof:hue,band:hue,trim:hue,lining:hue,tape:hue,post:hue,
   tile:flag,flat:flag,low:flag,posts:flag,lean:flag,wood:flag,across:flag,floor:flag,monitor:v=>{if(some(v,2).length!==2)throw Error();return [within(v[0],[.2,10]),within(v[1],[.1,3])]},
   holes:v=>some(v,20).map(h=>{const q=checked(h,{to:degrees,at:span(0,100),wide:span(.1,40),low:span(0,10),high:span(.2,12),kind:k=>oneOf(k,['open','glass','door'])});if(q.to===undefined||q.at===undefined||!q.wide||!q.high)throw Error();return q}),
   film:v=>oneOf(v,['clear','white','shade']),age:v=>oneOf(v,['old','young']),
   shutters:v=>{if(some(v,4).length!==4)throw Error();return [within(v[0],[0,40]),within(v[1],[.5,40]),oneOf(v[2],[1,2,3,4,5,6]),within(v[3],[1,10])]},
   ends:v=>some(v,2).map(e=>checked(e,{to:degrees,gap:g=>{if(some(g,2).length!==2||!(g[0]<g[1]))throw Error();return g.map(span(-1,1))},high:span(.5,20),door:q=>oneOf(q,[-1,1]),film:q=>oneOf(q,['clear','white'])})),
-  fronts:v=>some(v,20).map(f=>checked(f,{edge:span(0,300),sash:hue,parts:q=>{if(typeof q!=='string'||!/^[wbtskd]\d{0,2}(\.\d)?( [wbtskd]\d{0,2}(\.\d)?){0,19}$/.test(q)||q.split(' ').some(w=>!(+w.slice(1)>0)))throw Error();return q}})),
+  fronts:v=>some(v,20).map(f=>checked(f,{edge:span(0,300),sash:hue,base:hue,inside:hue,deep:span(.5,12),floor:v=>oneOf(v,[0,1,2,3]),parts:q=>{if(typeof q!=='string'||!/^[wbtskdo]\d{0,2}(\.\d)?( [wbtskdo]\d{0,2}(\.\d)?){0,19}$/.test(q)||q.split(' ').some(w=>!(+w.slice(1)>0)))throw Error();return q}})),
   net:v=>checked(v,{color:hue,rolled:edges,down:edges,full:edges}),parts:v=>some(v,6).map(r=>checkRing(r,12))};
 const checkLook=look=>look===undefined?{}:{look:checked(look,lookRules)};
 // 庭木・電柱・道具など、道から見える物。
 const thingRules={kind:v=>{if(typeof v!=='string'||!/^[a-z]{2,12}$/.test(v))throw Error();return v},at:v=>checkPoint(v),ring:v=>checkRing(v,40),line:v=>{if(some(v,60).length<2)throw Error();return v.map(checkPoint)},
-  turn:degrees,high:span(.1,20),wide:span(.1,12),long:span(.2,30),tall:span(0,6),size:span(.2,4),n:span(0,40),color:v=>v==='dark'||v==='gold'?v:hue(v),tone:v=>oneOf(v,['lawn','moss','gravel','soil','puddle','green','leafy'])};
+  turn:degrees,high:span(.1,20),wide:span(.1,12),long:span(.2,30),tall:span(0,6),size:span(.2,4),n:span(0,40),color:v=>v==='dark'||v==='gold'?v:hue(v),tone:v=>oneOf(v,['lawn','moss','gravel','soil','puddle','green','leafy','concrete','leaf'])};
 const checkThings=list=>some(list,400).map(t=>{
   const got=checked(t,thingRules);
   if(!got.kind||!(got.kind==='patch'?got.ring&&got.tone:['wire','hedge','fence'].includes(got.kind)?got.line:got.kind==='canopy'?got.ring:got.at))throw Error();
@@ -76,6 +78,7 @@ function checkPlaces(data) {
   if(!Array.isArray(roads)||roads.length>300||!Array.isArray(built)||built.length>600)throw Error();
   return {list,around:near.map(r=>checkRing(r,80)),credit,
     roads:roads.map(r=>{
+      if(typeof r?.kind==='string'&&!roadKinds.includes(r.kind))throw Error(newerMap);
       if(!roadKinds.includes(r?.kind)||!(r.wide>=1&&r.wide<=30)||!Array.isArray(r.line)||r.line.length<2||r.line.length>200)throw Error();
       return {kind:r.kind,wide:r.wide,...(r.walk===false?{walk:false}:{}),line:r.line.map(checkPoint)};
     }),
@@ -804,8 +807,7 @@ function managePlaces() {
       }else{
         const data=JSON.parse(text);
         if(data.type!=='hatake-places-v1')throw Error();
-        // 知らない項目があれば、このアプリより新しいファイル。黙って捨てると、入ったように見えてしまう。
-        if(Object.keys(data).some(k=>!mapParts.includes(k)))throw Error('このファイルは、新しい版の農作業日誌で読み込めます。アプリを閉じて、開き直してから、もう一度選んでください。');
+        if(Object.keys(data).some(k=>!mapParts.includes(k)))throw Error(newerMap);
         // 天気の地域を入れてあるファイルなら、まだ選んでいないときだけ使う。
         if(data.weather!==undefined&&!weatherPlace)region=checkWeatherPlace(data.weather);
         ({list,around:near,credit,roads,built,things,soil}=checkPlaces(data));
