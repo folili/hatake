@@ -1252,11 +1252,23 @@ refreshWeather();
 reopenDraft();
 setTimeout(sweepPhotos,8000);
 if('serviceWorker' in navigator && location.protocol!=='file:') {
-  const updating=!!navigator.serviceWorker.controller;
+  const updating=!!navigator.serviceWorker.controller, swapped=storageKey+'swapped';
+  let asked=Date.now(), touched=0, fresh=false;
   navigator.serviceWorker.register('./sw.js').catch(()=>{});
   // 畑の3Dの絵は、画面が落ち着いてから端末に入れる。電波の無い畑でも出るようにするため。
   navigator.serviceWorker.ready.then(r=>setTimeout(()=>r.active?.postMessage('views'),4000)).catch(()=>{});
-  navigator.serviceWorker.addEventListener('controllerchange',()=>{
-    if(updating)notice('新しい版になりました','読み込み直す',()=>location.reload());
+  for(const kind of ['pointerdown','keydown','input','scroll'])addEventListener(kind,()=>{touched=Date.now()},{capture:true,passive:true});
+  // 新しい版がそろったら、自分で入れ替わる。入力や操作の途中なら、終わるまで待つ。
+  const swap=()=>{
+    if(document.querySelector('dialog[open]')||document.activeElement?.matches('input,textarea,select')||!toast.hidden&&toast.querySelector('button')||Date.now()-touched<1500)return setTimeout(swap,700);
+    try{sessionStorage.setItem(swapped,'1')}catch{}
+    location.reload();
+  };
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(updating&&!fresh){fresh=true;swap()}});
+  // 開いたままのアプリに戻ってきた時も、新しい版があるかを見る。
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden||Date.now()-asked<60000)return;
+    asked=Date.now();navigator.serviceWorker.getRegistration().then(r=>r?.update()).catch(()=>{});
   });
+  try{if(sessionStorage.getItem(swapped)){sessionStorage.removeItem(swapped);if(!dialog.open)notice('新しい版になりました')}}catch{}
 }

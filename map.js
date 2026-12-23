@@ -53,6 +53,7 @@ const checkThings=list=>some(list,400).map(t=>{
   if(!got.kind||!(got.kind==='patch'?got.ring&&got.tone:['wire','hedge','fence'].includes(got.kind)?got.line:got.kind==='canopy'?got.ring:got.at))throw Error();
   return got;
 });
+const mapParts=['type','list','around','credit','roads','built','things','soil','weather'];
 function checkPlaces(data) {
   if(!data||!Array.isArray(data.list)||data.list.length>80)throw Error();
   const names=new Set();
@@ -803,6 +804,8 @@ function managePlaces() {
       }else{
         const data=JSON.parse(text);
         if(data.type!=='hatake-places-v1')throw Error();
+        // 知らない項目があれば、このアプリより新しいファイル。黙って捨てると、入ったように見えてしまう。
+        if(Object.keys(data).some(k=>!mapParts.includes(k)))throw Error('このファイルは、新しい版の農作業日誌で読み込めます。アプリを閉じて、開き直してから、もう一度選んでください。');
         // 天気の地域を入れてあるファイルなら、まだ選んでいないときだけ使う。
         if(data.weather!==undefined&&!weatherPlace)region=checkWeatherPlace(data.weather);
         ({list,around:near,credit,roads,built,things,soil}=checkPlaces(data));
@@ -816,7 +819,7 @@ function managePlaces() {
         return {...p,...(p.crop||p.use||!old?{}:{crop:old.crop,use:old.use||''}),...(!p.look&&old?.look?{look:old.look}:{})};
       });
       confirmSheet('地図のファイルを読み込む',`地図を${list.length}か所にします（今は${places.length}か所）。日誌の記録は変わりません。${region?`ホームに${region.name}の天気を出します。`:''}`,'読み込む',()=>{
-        if(savePlaces(list,near,credit,roads,built,things,soil)){if(region)setWeatherPlace(region);dialog.close();navigate('home');notice('地図を読み込みました')}
+        if(savePlaces(list,near,credit,roads,built,things,soil)){if(region)setWeatherPlace(region);dialog.close();navigate('home');notice(things?.length?'地図と敷地の姿を読み込みました':'地図を読み込みました')}
       },false);
     }catch(error){notice(/[ぁ-ん]/.test(error.message)?error.message:'読めないファイルです。畑の名前と角の数字を並べた文章か、GoogleマイマップのKMLを選んでください。')}
     finally{e.target.value=''}
