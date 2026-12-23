@@ -6,7 +6,7 @@ let signs=[], signSnapshot=null, signBroken=false;
 const signKey=()=>storageKey+'signs.'+mode;
 // works＝片づく作業（先頭から、その作物にある物を予定にすすめる）。days＝古くなって出さなくなるまで。
 const signKinds={
-  weed:{label:'雑草が多い',pic:'assets/weeds.svg',works:['草取り','草刈り','除草剤','耕うん'],days:90},
+  weed:{label:'雑草が多い',pic:'assets/weeds.svg',works:['草取り','草刈り','除草剤','耕うん','田起こし','代かき','秋起こし'],days:90},
   dry:{label:'乾いている',pic:'assets/parched.svg',works:['水やり','水の見回り'],days:7},
   wet:{label:'水たまり',pic:'assets/puddle.svg',works:[],days:7},
   bug:{label:'虫がいる',pic:'assets/bug.svg',works:['薬剤散布'],days:30},

@@ -562,7 +562,7 @@ function placeSheet(p,start=null,noting=false) {
   const shots=field?logs().filter(r=>r.photos&&inPlace(r,p)).flatMap(r=>r.photos.map(id=>({id,label:photoLabel(r)}))):[];
   const route=`https://www.google.com/maps/dir/?api=1&destination=${p.at.join('%2C')}`;
   sheet(`${esc(p.name)}${isDemo()?'<small>お試し</small>':''}`,`<div class="sheet-body options">
-    ${field?`<div class="place-ways">${walkable(p)?`<button type="button" id="walk-open">${icon('eye',26)}<span>畑の中を<wbr>見る</span></button>`:''}<button type="button" id="sign-open" aria-expanded="${noting}">${icon('pen',24)}<span>様子を<wbr>メモ</span></button></div>
+    ${field?`<div class="place-ways">${walkable(p)?`<button type="button" id="walk-open">${icon('eye',26)}<span>${walkLand(p)}の中を<wbr>見る</span></button>`:''}<button type="button" id="sign-open" aria-expanded="${noting}">${icon('pen',24)}<span>様子を<wbr>メモ</span></button></div>
     <section class="signs" aria-label="様子をメモ" ${noting?'':'hidden'}></section><p class="sign-tags"></p>`:''}
     ${stored.length?`<div class="machine-grid" role="group" aria-label="置いてある農機具">${stored.map(machineCard).join('')}</div>`:''}
     ${tasks.length?`<div class="place-tasks">${bundles(tasks).map(([r])=>taskRow(mates(r))).join('')}</div>`:''}
