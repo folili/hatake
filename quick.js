@@ -306,6 +306,16 @@ function bindQuick(q) {
     if(!b)return;
     if(b.classList.contains('quick-full'))return compose({crop:q.crop,field:q.field,date:q.date,done:q.done,days:q.done?1:q.days});
     if(d.work)return quickSave(q,d.work);
+    // 今の作物に選んでいない野菜は、ここから足す。足した野菜を選んで、元の画面に戻る。
+    if('moreVeg' in d){
+      const had=[...activeCrops];
+      manageCrops(()=>{
+        const added=activeCrops.find(k=>isGarden(k)&&!had.includes(k)), p=q.place&&fieldPlace(q.place);
+        q.crop=added||(activeCrops.includes(q.crop)?q.crop:lastGarden()||activeCrops[0]);
+        if(p)placeSheet(p,q);else quickSheet(q);
+      });
+      return $('.board-group.garden').previousElementSibling.scrollIntoView({block:'start'});
+    }
     if(d.dayPick)q.date=d.dayPick;
     else if(d.run)q.days=+d.run;
     else if('moreFields' in d)q.more=true;

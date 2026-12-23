@@ -100,6 +100,7 @@ const icons = {
   search:'<circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/>',
   download:'<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',
   upload:'<path d="M12 16V3M7 8l5-5 5 5M4 15v5h16v-5"/>',
+  back:'<path d="m9 14-5-5 5-5M4 9h10a6 6 0 0 1 0 12h-3"/>',
   sprout:'<path d="M12 21v-6C6 15 3 13 2 7c6 0 10 2 10 8m0-3c0-6 3-9 10-9-1 6-4 9-10 9ZM5 21h14"/>',
   trash:'<path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>',
   pen:'<path d="M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4"/>',
@@ -229,7 +230,7 @@ function cropChoices(current,name,list=activeCrops) {
   const choice=k=>`<label><input type="radio" name="${name}" value="${k}" ${k===current?'checked':''}><span>${pic(k)}${cropLabel(k)}</span></label>`;
   return `<div class="crop-choice" style="--columns:${cropColumns(main.length+(garden.length?1:0))}">${main.map(choice).join('')}${garden.length?
     `<button type="button" class="garden-tile" data-garden aria-expanded="${open}" aria-controls="garden-choice">${pic('garden')}家庭菜園</button></div>
-    <div class="garden-choice" id="garden-choice" role="group" aria-label="家庭菜園の野菜" ${open?'':'hidden'}>${garden.map(choice).join('')}`:''}</div>`;
+    <div class="garden-choice" id="garden-choice" role="group" aria-label="家庭菜園の野菜" ${open?'':'hidden'}>${garden.map(choice).join('')}${name==='quick-crop'?`<button type="button" class="more-veg" data-more-veg>${icon('plus',18)}ほかの野菜</button>`:''}`:''}</div>`;
 }
 function manageCrops(afterSave) {
   const extra=[...board.extra], garden=[...board.garden||[]];

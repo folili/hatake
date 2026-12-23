@@ -562,7 +562,7 @@ function placeSheet(p,start=null,noting=false) {
   const shots=field?logs().filter(r=>r.photos&&inPlace(r,p)).flatMap(r=>r.photos.map(id=>({id,label:photoLabel(r)}))):[];
   const route=`https://www.google.com/maps/dir/?api=1&destination=${p.at.join('%2C')}`;
   sheet(`${esc(p.name)}${isDemo()?'<small>お試し</small>':''}`,`<div class="sheet-body options">
-    ${field?`<div class="place-ways">${walkable(p)?`<button type="button" id="walk-open">${icon('eye',26)}<span>${walkLand(p)}の中を<wbr>見る</span></button>`:''}<button type="button" id="sign-open" aria-expanded="${noting}">${icon('pen',24)}<span>様子を<wbr>メモ</span></button></div>
+    ${field?`<div class="place-ways">${walkable(p)?`<button type="button" id="walk-open">${icon('eye',26)}<span>${walkLand(p)}の中を<wbr>見る</span></button>`:!p.use&&!placeCrop(p)?`<button type="button" id="place-crop">${icon('sprout',24)}<span>${p.house?'使い道':'作物'}を<wbr>決める</span></button>`:''}<button type="button" id="sign-open" aria-expanded="${noting}">${icon('pen',24)}<span>様子を<wbr>メモ</span></button></div>
     <section class="signs" aria-label="様子をメモ" ${noting?'':'hidden'}></section><p class="sign-tags"></p>`:''}
     ${stored.length?`<div class="machine-grid" role="group" aria-label="置いてある農機具">${stored.map(machineCard).join('')}</div>`:''}
     ${tasks.length?`<div class="place-tasks">${bundles(tasks).map(([r])=>taskRow(mates(r))).join('')}</div>`:''}
@@ -576,7 +576,7 @@ function placeSheet(p,start=null,noting=false) {
   </div>`);
   fillPhotos(dialog);
   $('.place-photos')?.addEventListener('click',e=>{const b=e.target.closest('[data-place-shot]');if(b)viewPhotos(shots,+b.dataset.nth)});
-  $('#place-edit-open').onclick=()=>editPlace(p);
+  for(const b of dialog.querySelectorAll('#place-edit-open,#place-crop'))b.onclick=()=>editPlace(p);
   if(!field)return;
   if(walkable(p))$('#walk-open').onclick=()=>openWalk(p);
   const memo=$('#sheet .signs'), tags=()=>{$('.sign-tags').innerHTML=memo.hidden?signsOf(p).map(s=>`<span>${esc(signText(s))}</span>`).join(''):''};
@@ -622,7 +622,9 @@ function editPlace(p,back=null) {
     if(filter.field===p.name)filter.field=name;
     writeTimer();render();
     if(back)back();else dialog.close();
-    notice(picked===fixed?`「${name}」を保存しました`:use?`「${name}」を${usesOf(p)[use][0]}に決めました`:p.house&&!crop?`「${name}」は使い道を決めないハウスにしました`:crop?`「${name}」の作物を${crops[crop].name}に決めました`:`「${name}」は作物を決めない畑にしました`);
+    // 作物を決めたら、そのまま畑の中を見られる。
+    const set=picked!==fixed&&!back&&places.find(x=>x.name===name), look=walkable(set)?['中を見る',()=>openWalk(set)]:[];
+    notice(picked===fixed?`「${name}」を保存しました`:use?`「${name}」を${usesOf(p)[use][0]}に決めました`:p.house&&!crop?`「${name}」は使い道を決めないハウスにしました`:crop?`「${name}」の作物を${crops[crop].name}に決めました`:`「${name}」は作物を決めない畑にしました`,...look);
   };
 }
 
