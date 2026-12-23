@@ -838,6 +838,7 @@ button.walk-map { padding:0; pointer-events:auto; width:112px; height:112px; bor
 .walk-side { position:absolute; top:min(58%,calc(100% - env(safe-area-inset-bottom) - 266px)); display:grid; place-items:center; width:58px; height:74px; background:#12241ba8; color:#fff; }
 .walk-side.left { left:0; border-radius:0 18px 18px 0; } .walk-side.right { right:0; border-radius:18px 0 0 18px; }
 .walk-side[hidden] { display:none; }
+.walk-next button,.walk-side,.walk-back { touch-action:none; }
 .walk-atlas { position:absolute; inset:0; overflow:auto; overscroll-behavior:contain; padding:calc(env(safe-area-inset-top) + 6px) 12px calc(env(safe-area-inset-bottom) + 20px); background:var(--bg); color:var(--text); }
 .walk-atlas[hidden] { display:none; }
 .walk-atlas>* { max-width:620px; margin-inline:auto; }

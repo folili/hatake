@@ -215,6 +215,12 @@ walker.addEventListener('click',e=>{
   if(b.dataset.walkBack!==undefined){view.back();return walker.querySelector('canvas').focus({preventScroll:true})}
   if(b.dataset.walkNext){const {place}=walking.plan.next[+b.dataset.walkNext],at=view.where();openWalk(place,{at:walking.plan.back([at.x,at.y]),yaw:at.yaw})}
 });
+// 名前や矢印のボタンの上からなぞり始めた時は、押したことにせず、見回す。
+let held=null;
+walker.addEventListener('pointerdown',e=>{held=walking?.view&&e.target.closest('.walk-next button,.walk-side,.walk-back')?{id:e.pointerId,x:e.clientX,y:e.clientY,off:false}:null});
+walker.addEventListener('pointermove',e=>{if(held?.id!==e.pointerId||held.off||Math.hypot(e.clientX-held.x,e.clientY-held.y)<10)return;held.off=true;walking?.view?.grab(e)});
+for(const kind of ['pointerup','pointercancel'])walker.addEventListener(kind,()=>{const was=held;setTimeout(()=>{if(held===was)held=null},300)});
+walker.addEventListener('click',e=>{if(held?.off){held=null;e.preventDefault();e.stopImmediatePropagation()}},true);
 walker.addEventListener('keydown',e=>{
   const view=walking?.view, turn={ArrowLeft:.35,ArrowRight:-.35}[e.key], go={ArrowUp:0,ArrowDown:Math.PI}[e.key];
   if(!view||turn===undefined&&go===undefined||e.target.closest('button'))return;

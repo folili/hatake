@@ -16,6 +16,8 @@ function ringGap(ring,x,y) {
   });
   return hit?0:near;
 }
+// 点と、道の線との近さ。
+const strollGap=(line,x,y)=>Math.min(...line.slice(1).map(([bx,by],i)=>{const [ax,ay]=line[i],dx=bx-ax,dy=by-ay,t=Math.min(1,Math.max(0,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-ax-dx*t,y-ay-dy*t)}));
 // 1枚の畑の見た目。作物と、記録から決まるいまの様子。
 function strollPlot(q,ring) {
   const crop=walkCrop(q), base={place:q,ring,house:!!q.house,rest:q.use==='rest',state:walkState(q),look:q.look};
@@ -168,7 +170,10 @@ walker.addEventListener('click',e=>{
     const svg=e.target.closest('.walk-atlas>svg');if(!svg)return;
     const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse()), at=[p.x,-p.y], unit=1/svg.getScreenCTM().a;
     const hit=run.plan.stops.map(s=>({s,gap:ringGap(s.ring,...at),mid:Math.hypot(s.mid[0]-at[0],s.mid[1]-at[1])})).filter(h=>h.gap<(h.s.place.house?7:3)*unit).sort((a,b)=>a.gap-b.gap||a.mid-b.mid)[0];
-    return strollJump(hit?{ring:hit.s.ring}:{at});
+    if(hit)return strollJump({ring:hit.s.ring});
+    // 道から離れた、何もない所を押しただけなら、動かない。
+    if(view.roads.some(r=>r.walk!==false&&strollGap(r.line,...at)<r.wide/2+12*unit))strollJump({at});
+    return;
   }
   if(d.strollAtlas!==undefined)return strollAtlas(walker.querySelector('.walk-atlas').hidden);
   if(d.strollGo)return strollGo(places[+d.strollGo]);
