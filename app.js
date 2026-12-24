@@ -42,7 +42,7 @@ const standardCrops = {
     ...growing('種まき',200,'間引き:15/12/40 追肥:22/21/50 土寄せ:20/10/40 収穫:60','種をまいた日')},
   potato:  {name:'ジャガイモ', garden:true, ...yearly(`土づくり:12-2 耕うん:2-3 元肥:2-3 種いも準備:2-3 植え付け:2-4 マルチ張り:2-4 芽かき:4-5 追肥:4-5 土寄せ:4-5 草取り:4-6 薬剤散布:5-7 収穫:6-8 乾燥:6-8 選別:6-8 貯蔵:6-9 見回り`),
     ...growing('植え付け',170,'芽かき:25 追肥:25/18/50 土寄せ:25/18/50 収穫:100','植え付けた日')},
-  // spare＝最初は選んでいない野菜。「今の作物を選ぶ」でチェックを入れると出る。picks＝何度もとる野菜（とり始めても、追肥や芽かきが続く）。
+  // spare＝見本では作っていない野菜。「いま作っている作物」に足すと出る。picks＝何度もとる野菜（とり始めても、追肥や芽かきが続く）。
   cabbage: {name:'キャベツ', garden:true, spare:true, ...yearly(`土づくり:7-8 耕うん:8-9 元肥:8-9 うね立て:8-9 種まき:7-8 育苗:7-9 定植:8-9 水やり:8-10 追肥:9-10 土寄せ:9-10 草取り:9-11 薬剤散布:9-11 収穫:10-2 片づけ:12-3 見回り`),
     ...growing('定植',200,'追肥:14/20/40 土寄せ:30 収穫:70','定植した日')},
   lettuce: {name:'レタス', garden:true, spare:true, ...yearly(`土づくり:7-8 耕うん:8-9 元肥:8-9 うね立て:8-9 マルチ張り:8-9 種まき:8-9 育苗:8-10 定植:8-10 水やり:8-10 追肥:9-11 草取り:9-11 薬剤散布:9-11 収穫:10-2 片づけ:11-3 見回り`),
@@ -236,7 +236,7 @@ const renamedCrops = Object.fromEntries(Object.entries({米:'rice',白菜:'hakus
   イチゴ:'ichigo',いちご:'ichigo',苺:'ichigo',小松菜:'komatsuna',コマツナ:'komatsuna',こまつな:'komatsuna',春菊:'shungiku',シュンギク:'shungiku',しゅんぎく:'shungiku',ニラ:'nira',にら:'nira'}).map(([name,k])=>[cropId(name),k]));
 const currentCrop = k => Object.hasOwn(renamedCrops,k)?renamedCrops[k]:k;
 const cropLabel = k => esc(crops[k].name);
-// 「今の作物を選ぶ」での、家庭菜園の野菜の分け方。
+// 作物を足すときの、家庭菜園の野菜の分け方。
 const vegKinds = [['実がなる野菜','tomato nasu cucumber piman okra corn kabocha suika zucchini goya ichigo'],['葉の野菜','hakusai cabbage lettuce spinach broccoli komatsuna shungiku nira'],
   ['根・いも','daikon potato satoimo kansho shoga gobo kabu ninniku'],['豆','edamame ingen endo soramame peanut']].map(([name,list])=>[name,list.split(' ')]);
 const extraTasks = ['土づくり','耕うん','元肥','種まき','定植','水やり','追肥','草取り','薬剤散布','収穫','選別','箱詰め','出荷','片づけ','見回り'];
@@ -254,6 +254,8 @@ function cropGroups(list) {
 const packCrops = () => {const main=activeCrops.filter(k=>!isGarden(k));return main.length?main:activeCrops};
 const lastGarden = () => logs().find(r=>isGarden(r.crop)&&activeCrops.includes(r.crop))?.crop||activeCrops.find(isGarden);
 const defaultBoard = () => ({extra:[],active:Object.keys(standardCrops).filter(k=>!standardCrops[k].spare)});
+// 自分の畑で、いま作っている作物をまだ決めていないとき＝地図の畑に入れてある作物と、記録や予定のある作物から始める。
+const startBoard = () => ({extra:[],active:cropKeys.filter(k=>places.some(p=>placeFixed(p)===k)||entries.some(r=>r.crop===k))});
 function buildBoard(value) {
   if(!value||!Array.isArray(value.extra)||!Array.isArray(value.active)||!Array.isArray(value.garden??[])) throw Error();
   const catalog={...standardCrops};
@@ -283,84 +285,16 @@ function cropChoices(current,name,list=activeCrops) {
   // Existing records and unfinished timers must stay attached to their original crop.
   const {main,garden}=cropGroups(list.includes(current)?list:[current,...list]), open=garden.includes(current);
   const choice=k=>`<label><input type="radio" name="${name}" value="${k}" ${k===current?'checked':''}><span>${pic(k)}${cropLabel(k)}</span></label>`;
-  return `<div class="crop-choice" style="--columns:${cropColumns(main.length+(garden.length?1:0))}">${main.map(choice).join('')}${garden.length?
-    `<button type="button" class="garden-tile" data-garden aria-expanded="${open}" aria-controls="garden-choice">${pic('garden')}家庭菜園</button></div>
-    <div class="garden-choice" id="garden-choice" role="group" aria-label="家庭菜園の野菜" ${open?'':'hidden'}>${garden.map(choice).join('')}${name==='quick-crop'?`<button type="button" class="more-veg" data-more-veg>${icon('plus',18)}ほかの野菜</button>`:''}`:''}</div>`;
-}
-function manageCrops(afterSave) {
-  const extra=[...board.extra], garden=[...board.garden||[]];
-  function choice(k,name,checked) {
-    const pending=entries.filter(r=>r.crop===k&&!r.done).length;
-    return `<label class="board-option">
-      <input type="checkbox" name="active-crop" value="${k}" ${checked?'checked':''}>
-      ${pic(k)}<span><b>${esc(name)}</b>${pending?`<small>${isGarden(k)?'':'未完了の'}予定 ${pending}件</small>`:''}</span>
-      <i>${icon('check',19)}</i></label>`;
-  }
-  const list=keys=>keys.map(k=>choice(k,crops[k].name,activeCrops.includes(k))).join('');
-  sheet(`今の作物を選ぶ${isDemo()?'<small>お試し</small>':''}`,
-    `<form id="board-form">
-      <div class="sheet-body">
-        <p class="board-help">今、扱っている作物にチェックを入れてください。外しても予定はカレンダーに、記録は日誌に残ります。</p>
-        <div id="board-options"><h3>出荷する作物</h3>
-          <div class="board-group main">${list(cropKeys.filter(k=>!isGarden(k)))}</div>
-          <h3 id="garden-head">家庭菜園</h3>
-          ${[['足した野菜',cropKeys.filter(k=>isGarden(k)&&!standardCrops[k])],...vegKinds].map(([label,keys],i)=>`<div class="veg-kind"${keys.length?'':' hidden'}><h4>${label}</h4>
-          <div class="board-group garden"${i?'':' id="own-veg"'}>${list(keys)}</div></div>`).join('')}</div>
-        <div><label for="new-crop">ほかの作物を追加</label>
-          <div class="segmented wide">${[['garden','家庭菜園'],['main','出荷する作物']].map(([v,t],i)=>`<label><input type="radio" name="group" value="${v}" ${i?'':'checked'}><span>${t}</span></label>`).join('')}</div>
-          <div class="new-crop"><input id="new-crop" maxlength="16" placeholder="例　モロヘイヤ" autocomplete="off">
-          <button type="button" id="add-crop" class="outline">${icon('plus',18)}追加</button></div></div>
-      </div>
-      <div class="sheet-foot"><button type="button" data-action="close" class="outline">キャンセル</button>
-        <button type="submit" class="primary" data-action="save-crops"></button></div>
-    </form>`,'board-sheet');
-  const form=$('#board-form'), input=$('#new-crop');
-  const checked=()=>[...form.querySelectorAll('[name=active-crop]:checked')].map(n=>n.value);
-  function update(){
-    const n=checked().length;
-    $('[data-action=save-crops]').textContent=input.value.trim()?'追加して保存':n?`${n}品目で保存`:'表示をすべて外す';
-  }
-  function add(){
-    const name=input.value.trim().normalize('NFKC');
-    if(!name)return true;
-    if(name.length>16){notice('作物名は16文字までで入力してください。');return false}
-    const same=s=>s.normalize('NFKC').toLowerCase()===name.toLowerCase();
-    let k=Object.keys(standardCrops).find(k=>same(standardCrops[k].name))||(Object.hasOwn(renamedCrops,cropId(name))?renamedCrops[cropId(name)]:'');
-    const match=extra.find(same);
-    if(!k&&match)k=cropId(match);
-    if(k){
-      form.querySelector(`input[value="${k}"]`).checked=true;
-    }else{
-      const group=form.elements.group.value;
-      extra.push(name);
-      if(group==='garden')garden.push(name);
-      const box=$(group==='garden'?'#own-veg':'.board-group.main');
-      box.insertAdjacentHTML('beforeend',choice(cropId(name),name,true));
-      if(group==='garden')box.parentElement.hidden=false;
-    }
-    input.value='';
-    update();
-    return true;
-  }
-  $('#add-crop').onclick=()=>{if(add())input.focus()};
-  input.oninput=update;
-  input.addEventListener('keydown',e=>{
-    if(e.key==='Enter'&&!e.isComposing){e.preventDefault();add()}
-  });
-  form.onchange=update;
-  form.onsubmit=e=>{
-    e.preventDefault();
-    if(!add())return;
-    const next=buildBoard({extra,garden,active:checked()});
-    if(!save(entries,next))return;
-    dialog.close();render();
-    if(afterSave&&activeCrops.length)afterSave();
-    else notice('表示する作物を変更しました');
-  };
-  update();
+  // 予定と記録の画面では、ここから作り始めた作物を足せる。
+  const more=name==='quick-crop'?`<button type="button" class="garden-tile crop-add" data-crop-add>${icon('plus',20)}<b>作物を<wbr>足す</b></button>`:'';
+  const tiles=main.length+(garden.length?1:0)+(more?1:0);
+  return `<div class="crop-choice" style="--columns:${!more?cropColumns(tiles):tiles===4?2:Math.min(3,tiles)}">${main.map(choice).join('')}${garden.length?
+    `<button type="button" class="garden-tile" data-garden aria-expanded="${open}" aria-controls="garden-choice">${pic('garden')}家庭菜園</button>${more}</div>
+    <div class="garden-choice" id="garden-choice" role="group" aria-label="家庭菜園の野菜" ${open?'':'hidden'}>${garden.map(choice).join('')}`:more}</div>`;
 }
 function needCrops(){
-  return `<section class="panel no-crops">${empty('今の作物は選ばれていません','作物を選ぶと予定や作業を記録できます。')}
+  return `<section class="panel no-crops">${empty('作っている作物がまだありません','入れた作物が、予定や記録に並びます。')}
+    <button class="primary" data-action="manage-crops">${icon('plus',19)}作っている作物を入れる</button>
     <button class="outline" data-page="journal">${icon('book',19)}過去の日誌を見る</button></section>`;
 }
 
@@ -429,6 +363,7 @@ function loadData() {
     entries = [];
   }
   loadPlaces();
+  if(!isDemo()&&boardSnapshot===null&&!placesBroken)applyBoard(buildBoard(startBoard()));
   loadMachines();
   loadSigns();
   readTimer();
@@ -446,18 +381,20 @@ function save(rows,config=null) {
     // 控えから戻すときなど（config あり）は、書いてあるとおりに入れる。
     if(rows!==entries&&!config)rows=settled(storeHarvest(rows));
     const next=rows===entries?snapshot:JSON.stringify(validated(rows,config?.keys||cropKeys));
-    const nextBoard=config?JSON.stringify(config.settings):boardSnapshot;
-    if(config)localStorage.setItem(boardKey(),nextBoard);
+    // 作物の並びをまだ保存していなければ、はじめて何か書いたときに一緒に残す。
+    const nextBoard=config||boardSnapshot===null?JSON.stringify((config||{settings:board}).settings):boardSnapshot;
+    if(nextBoard!==boardSnapshot)localStorage.setItem(boardKey(),nextBoard);
     try {
       if(next!==snapshot)localStorage.setItem(storageKey+mode,next);
     } catch (error) {
-      if(config){
+      if(nextBoard!==boardSnapshot){
         if(boardSnapshot===null)localStorage.removeItem(boardKey());
         else localStorage.setItem(boardKey(),boardSnapshot);
       }
       throw error;
     }
-    if(config){boardSnapshot=nextBoard;applyBoard(config)}
+    boardSnapshot=nextBoard;
+    if(config)applyBoard(config);
     snapshot = next;
     entries = rows;
     if(!config)keepBackup();
@@ -743,15 +680,15 @@ function homeScreen() {
       <h1>${md(t)}<span>（${dayName(t)}）</span></h1></div>
       ${total?`<div class="hero-day"><div class="progress-text"><strong><i>今日の</i>作業</strong><span><b>${n}</b> / ${total} 件完了</span></div>
         <progress aria-label="今日の作業の進み具合" max="${total}" value="${n}"></progress></div>`:
-        activeCrops.length?`<button class="hero-link" data-action="plan">${icon('plus',18)}<span><i>今日の</i>予定を追加</span></button>`:'<strong class="hero-day">作物を選んで始めましょう</strong>'}
+        activeCrops.length?`<button class="hero-link" data-action="plan">${icon('plus',18)}<span><i>今日の</i>予定を追加</span></button>`:'<strong class="hero-day">作物を入れて始めましょう</strong>'}
     </div>
   </section>
   ${weatherPanel()}${homeNotes()}${machineAlert()}`;
   const bar=`<div class="board-bar">
     <h2>${icon('pen',22)}作業を記録</h2>
-    <button class="link" data-action="manage-crops">${icon('pen',17)}作物を選ぶ</button>
+    <button class="link" data-action="manage-crops">${icon('pen',17)}いま作っている作物</button>
   </div>`;
-  if(!activeCrops.length)return `${head}${bar}${needCrops()}${homeTiles()}${backupNote()}</div>`;
+  if(!activeCrops.length)return `${head}${needCrops()}${mapPanel()}${homeTiles()}${backupNote()}</div>`;
   const {main,garden}=cropGroups(activeCrops), cards=garden.length?[...main,'garden']:main;
   // 開いてすぐ見えるのは、今日の作業。そのあと、畑の地図、記録、今日やったこと、これからの予定。たまに見る物は、下の小さい札から開く。
   return `${head}${foldDay&&dayFinished()?foldedDay():`<div class="dashboard morning">${dayPanel()}${mapPanel()}</div>`}
@@ -888,7 +825,7 @@ function sheet(title,body,kind='') {
   dialog.scrollTop=0;
 }
 function compose({row,draft,field,at,len,restored=false,done=true,date=today(),crop=activeCrops.includes(filter.crop)?filter.crop:filter.crop==='garden'&&lastGarden()||activeCrops[0]}={}) {
-  if(!row&&!draft&&!crop)return manageCrops(()=>compose({date,done}));
+  if(!row&&!draft&&!crop)return manageCrops(crop=>compose({date,done,crop}));
   const r=draft||row||{crop,date,done,work:'',field:field??usualField(crop),qty:'',unit:'kg',note:'',...timeOf({at,len})};
   const key=r.crop, supply=r.supply||{name:'',rate:'',amount:''}, group=row?mates(row).filter(x=>x.id!==row.id):[];
   sheet(`${row?'内容を編集':r.done?'作業を記録':'予定を追加'}${isDemo()?'<small>お試し</small>':''}`,
@@ -1092,7 +1029,7 @@ function reopenDraft() {
 function settings() {
   const last=lastBackup();
   sheet('設定とデータ管理',`<div class="sheet-body options">
-    <button class="setting" data-action="manage-crops">${icon('sprout',22)}今の作物を選ぶ${icon('right')}</button>
+    <button class="setting" data-action="manage-crops">${icon('sprout',22)}いま作っている作物${icon('right')}</button>
     <button class="setting" data-action="places">${icon('pin',22)}畑の地図${icon('right')}</button>
     ${activeCrops.includes(fridgeCrop)||fridgeState().list.length?`<button class="setting" data-fridge>${icon('snow',22)}冷蔵庫のキウイ${icon('right')}</button>`:''}
     <button class="setting" data-action="weather-place">${icon('drop',22)}天気の地域${weatherPlace?`<small>${esc(weatherPlace.name)}</small>`:''}${icon('right')}</button>

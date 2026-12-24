@@ -801,7 +801,11 @@ async function takeMap(text) {
       return {...p,...(p.crop||p.use||!old?{}:{crop:old.crop,use:old.use||''}),...(!p.look&&old?.look?{look:old.look}:{})};
     });
     confirmSheet('地図のファイルを読み込む',`地図を${list.length}か所にします（今は${places.length}か所）。日誌の記録は変わりません。${region?`ホームに${region.name}の天気を出します。`:''}`,'読み込む',()=>{
-      if(savePlaces(list,near,credit,roads,built,things,soil)){if(region)setWeatherPlace(region);dialog.close();navigate('home');notice(things?.length?'地図と敷地の姿を読み込みました':'地図を読み込みました')}
+      if(savePlaces(list,near,credit,roads,built,things,soil)){
+        // 地図の畑に入っている作物は、いま作っている作物に入れる。
+        const more=cropKeys.filter(k=>!activeCrops.includes(k)&&places.some(p=>placeFixed(p)===k));
+        if(more.length)save(entries,buildBoard({...board,active:[...activeCrops,...more]}));
+        if(region)setWeatherPlace(region);dialog.close();navigate('home');notice(things?.length?'地図と敷地の姿を読み込みました':'地図を読み込みました')}
     },false);
   }catch(error){
     // このアプリの地図なのに読めない＝アプリのほうが古いことがある。新しい版があれば入れ替わって、この地図の続きから始める。

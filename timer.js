@@ -160,7 +160,7 @@ function timerScreen(){
   if(timerError)return `<p class="warning">タイマーを読み込めませんでした。保存設定をご確認ください。</p>`;
   if(!timerEdit&&timerDraft&&!activeCrops.includes(timerDraft.crop)&&!timerInProgress(timerDraft))timerDraft=null;
   if(!timerEdit&&!timerDraft){
-    if(!activeCrops.length)return titleRow('箱詰めタイマー','<button class="outline" data-action="manage-crops">作物を選ぶ</button>')+needCrops();
+    if(!activeCrops.length)return titleRow('箱詰めタイマー')+needCrops();
     timerDraft=baseTimer();
   }
   const t=timerEdit||timerDraft;
@@ -173,7 +173,7 @@ function timerScreen(){
       '<button class="outline" data-action="example-timer">入力例を試す</button>':'<button class="link reset-link" data-action="reset-timer">リセット</button>')}
     <div id="timer-view" class="timer-grid">
       <div class="panel timer-panel">
-        ${!timerEdit&&!activeCrops.includes(t.crop)?`<p class="board-help">${cropLabel(t.crop)}はホームの表示から外れています。入力中の箱詰めは引き続き保存できます。</p>`:''}
+        ${!timerEdit&&!activeCrops.includes(t.crop)?`<p class="board-help">${cropLabel(t.crop)}は、いま作っている作物から外れています。入力中の箱詰めは引き続き保存できます。</p>`:''}
         ${cropChoices(t.crop,'timer-crop',packCrops())}
         ${timerControls(t)}
         <div class="editor-row">

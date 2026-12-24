@@ -1,5 +1,5 @@
 // 版の名前は bundle.cjs が中身から付ける。手で直さない。
-const cacheName = 'hatake-b39545703fa6';
+const cacheName = 'hatake-16667fbe749d';
 // 畑の3Dの絵は大きいので別に置き、絵が変わったときだけ取り直す。無くても画面は開く。
 const viewName = 'hatake-view-f8e78b39545d';
 const views = ['./assets/grow/negi.webp','./assets/grow/kiwi.webp','./assets/grow/carrot.webp','./assets/grow/onion.webp','./assets/grow/rice.webp','./assets/grow/hakusai.webp',
@@ -9,7 +9,7 @@ const views = ['./assets/grow/negi.webp','./assets/grow/kiwi.webp','./assets/gro
   './assets/grow/endo.webp','./assets/grow/kabocha.webp','./assets/grow/suika.webp','./assets/grow/zucchini.webp','./assets/grow/goya.webp',
   './assets/grow/kansho.webp','./assets/grow/shoga.webp','./assets/grow/gobo.webp','./assets/grow/kabu.webp','./assets/grow/ninniku.webp',
   './assets/grow/okra.webp','./assets/grow/ichigo.webp','./assets/grow/komatsuna.webp','./assets/grow/shungiku.webp','./assets/grow/nira.webp'];
-const files = ['./','./index.html','./early.js','./app.js','./timer.js','./map.js','./photo.js','./machine.js','./fridge.js','./signs.js','./drug.js','./drugs.js','./quick.js','./dayplan.js','./look.js','./stroll.js','./year.js','./weather.js','./backup.js','./walk.js','./style.css','./manifest.webmanifest',
+const files = ['./','./index.html','./early.js','./app.js','./timer.js','./map.js','./photo.js','./machine.js','./fridge.js','./signs.js','./drug.js','./drugs.js','./quick.js','./dayplan.js','./nowcrops.js','./look.js','./stroll.js','./year.js','./weather.js','./backup.js','./walk.js','./style.css','./manifest.webmanifest',
   './assets/mark.svg','./assets/farm.webp','./assets/negi.svg','./assets/kiwi.svg','./assets/carrot.svg','./assets/onion.svg','./assets/rice.svg',
   './assets/hakusai.svg','./assets/daikon.svg','./assets/potato.svg','./assets/garden.svg','./assets/cabbage.svg','./assets/lettuce.svg','./assets/spinach.svg','./assets/broccoli.svg',
   './assets/tomato.svg','./assets/nasu.svg','./assets/cucumber.svg','./assets/piman.svg','./assets/satoimo.svg','./assets/stake.svg','./assets/sprout.svg',

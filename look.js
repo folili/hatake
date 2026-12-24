@@ -240,7 +240,7 @@ function walkMemo() {
 // 作業を記録する紙を、景色の上に出す。
 function walkLog(p,start=null) {
   if(dialog.open)dialog.close();
-  if(!activeCrops.length)return manageCrops(()=>walkLog(p));
+  if(!activeCrops.length)return manageCrops(crop=>walkLog(p,{...quickStart({place:p}),crop}),p.name);
   sheet(`${esc(p.name)}${isDemo()?'<small>お試し</small>':''}`,'<div class="sheet-body"><div class="quick" id="quick"></div></div>','large');
   bindQuick(start||quickStart({place:p}));
 }

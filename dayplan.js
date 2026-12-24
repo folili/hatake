@@ -4,7 +4,6 @@
 // at＝自分で選んだ始まり（0時からの分。-1 は「いつでも」）、len＝自分で選んだ長さ（分）。選んでいない予定には付けない。
 // slot＝[日付,始まり,長さ]。アプリが並べた場所をその日だけ覚え、終わりにしたり足したりしても、ほかの行が動かないようにする。
 const dayTop=480, dayEnd=1080, noon=[720,780], usualLong=[120,60], anytimeWorks=new Set(['見回り','水の見回り']);
-const startChoices=[[360,'朝 6時'],[480,'8時'],[600,'10時'],[780,'昼 13時'],[900,'15時']], longChoices=[[30,'30分'],[60,'1時間'],[120,'2時間'],[240,'半日']];
 const minutesNow=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
 const isStart=n=>Number.isSafeInteger(n)&&n>=-1&&n<1440, isLong=n=>Number.isSafeInteger(n)&&n>=0&&n<=720;
 const checkTime=r=>({...(isStart(r.at)?{at:r.at}:{}),...(r.len&&isLong(r.len)?{len:r.len}:{}),
@@ -180,13 +179,80 @@ const showPlan=id=>main.querySelector(`.tasks [data-edit="${id}"]`)?.closest('.t
 const placeOf=row=>dayPlan(dueDay(row)).find(p=>p.list.some(r=>r.id===row.id));
 function timePart(row) {
   const p=row.done||row.stock||stale(row)?null:placeOf(row);
-  return p?timeChips(p.at,p.len):'';
+  return p?timeDial(p.at,p.len):'';
 }
-function timeChips(from,len) {
-  const other=from>=0&&!startChoices.some(([n])=>n===from), two=n=>String(n).padStart(2,'0');
-  return `<h3>何時から</h3><div class="chips" role="group" aria-label="何時から">${[[-1,'いつでも'],...startChoices].map(([n,name])=>`<button type="button" data-start="${n}" aria-pressed="${n===from}">${name}</button>`).join('')}
-      <label class="chip-date${other?' on':''}"><span>${other?clock(from):'ほかの時刻'}</span><input type="time" name="plan-at" aria-label="ほかの時刻" value="${from<0?'':two(Math.floor(from/60))+':'+two(from%60)}"></label></div>
-    ${from<0?'':`<h3>どのくらい</h3><div class="chips" role="group" aria-label="どのくらい">${longChoices.map(([n,name])=>`<button type="button" data-long="${n}" aria-pressed="${n===len}">${name}</button>`).join('')}</div>`}`;
+function timeDial(from,len) {
+  const at=from<0?dayTop:from, list=[...new Set([...Array.from({length:48},(_,i)=>i*30),at])].sort((a,b)=>a-b);
+  return `<div class="dial-head"><h3>何時から</h3><button type="button" data-start="-1" aria-pressed="${from<0}">いつでも</button></div>
+    <div class="drum${from<0?' off':''}"><div class="drum-list" role="listbox" tabindex="0" aria-label="何時から" data-from="${from}">${list.map(n=>`<span role="option" data-at="${n}" aria-selected="${n===at}">${clock(n)}</span>`).join('')}</div></div>
+    ${from<0?'':slider('plan-long','どのくらい',longWords(from,len),{min:30,max:480,step:30,value:len,from},[[30,'30分'],[120,'2時間'],[240,'4時間'],[360,'6時間'],[480,'8時間']])}`;
+}
+// ---- 時刻はスロット（上下に回す・30分きざみ）、長さと日数はスライダー（横に動かす）で決める
+const drumRow=52, longText=n=>`${n<60?'':Math.floor(n/60)+'時間'}${n>60&&n%60===30?'半':n%60?n%60+'分':''}`;
+const longWords=(at,len)=>`${longText(len)}<small>${clock(Math.min(1440,at+len))}まで</small>`;
+const runWords=(start,n,first='この日だけ')=>n<2?first:`${n}日間<small>${dayText(addDays(start,n-1))}まで</small>`;
+// つまみの幅（38）のぶん、両端で内側に寄る。
+const slideAt=(n,min,max)=>`calc(19px + (100% - 38px)*${(Math.max(min,Math.min(max,n))-min)/(max-min)})`;
+function slider(name,label,words,{min,max,step,value,from,first=''},marks) {
+  return `<div class="dial-head"><h3>${label}</h3><output>${words}</output></div>
+    <input type="range" class="slide" name="${name}" aria-label="${label}" min="${min}" max="${max}" step="${step}" value="${value}" data-from="${from}" data-first="${first}" style="--at:${slideAt(value,min,max)}">
+    <div class="slide-marks" aria-hidden="true">${marks.map(([n,text])=>`<span style="left:${(n-min)/(max-min)*100}%">${text}</span>`).join('')}</div>`;
+}
+// 動かしている間は、色と「4時間　19時まで」だけを変える。指を離したら（change）決まる。
+document.addEventListener('input',e=>{
+  const s=e.target;
+  if(!s.classList.contains('slide'))return;
+  s.style.setProperty('--at',slideAt(+s.value,+s.min,+s.max));
+  s.previousElementSibling.querySelector('output').innerHTML=s.name==='plan-long'?longWords(+s.dataset.from,+s.value):runWords(s.dataset.from,+s.value,s.dataset.first||undefined);
+});
+// 描き直したあとに呼ぶ。スロットをいまの時刻に合わせ、止まった時刻を pick に渡す。閉じている行の中は、開いたときに合わせる。
+function readyDrums(root,pick) {
+  for(const list of root.querySelectorAll('.drum-list:not([data-ready])')){
+    if(!list.offsetParent)continue;
+    list.dataset.ready='';
+    const rows=[...list.children], still=matchMedia('(prefers-reduced-motion:reduce)').matches, ends='onscrollend' in window;
+    const now=()=>rows[Math.max(0,Math.min(rows.length-1,Math.round(list.scrollTop/drumRow)))];
+    // hand＝人が動かした。drag＝マウスで引いている間。
+    let hand=false, drag=null, dragged=false, rest=0;
+    const settle=()=>{
+      if(!hand||drag||!list.isConnected)return;
+      hand=false;
+      const n=+now().dataset.at;
+      if(n!==+list.dataset.from)pick(n);
+    };
+    const go=row=>{hand=true;list.scrollTo({top:rows.indexOf(row)*drumRow,behavior:still?'instant':'smooth'});if(still||row===now()&&list.scrollTop%drumRow<1)settle()};
+    list.scrollTop=rows.findIndex(r=>r.ariaSelected==='true')*drumRow;
+    list.addEventListener('scroll',()=>{
+      const row=now(), old=list.querySelector('[aria-selected=true]');
+      if(row!==old){old?.setAttribute('aria-selected',false);row.setAttribute('aria-selected',true)}
+      if(!ends){clearTimeout(rest);rest=setTimeout(settle,160)}
+    });
+    if(ends)list.addEventListener('scrollend',settle);
+    for(const kind of ['wheel','touchstart'])list.addEventListener(kind,()=>{hand=true},{passive:true});
+    list.addEventListener('pointerdown',e=>{
+      if(e.pointerType!=='mouse'||e.button)return;
+      drag={y:e.clientY,top:list.scrollTop};dragged=false;list.setPointerCapture(e.pointerId);list.style.scrollSnapType='none';
+    });
+    list.addEventListener('pointermove',e=>{if(drag){dragged||=Math.abs(e.clientY-drag.y)>4;list.scrollTop=drag.top+drag.y-e.clientY}});
+    for(const kind of ['pointerup','pointercancel'])list.addEventListener(kind,()=>{
+      if(!drag)return;
+      drag=null;
+      if(dragged)go(now());
+      setTimeout(()=>{list.style.scrollSnapType=''},400);
+    });
+    // 上や下に見えている時刻は、押しても選べる。
+    list.addEventListener('click',e=>{
+      if(dragged){dragged=false;return}
+      const row=rows[rows.indexOf(now())+Math.floor((e.clientY-list.getBoundingClientRect().top)/drumRow)-1];
+      if(row)go(row);
+    });
+    list.addEventListener('keydown',e=>{
+      const row=rows[rows.indexOf(now())+({ArrowDown:1,ArrowUp:-1}[e.key]??NaN)];
+      if(!row)return;
+      e.preventDefault();pick(+row.dataset.at);
+      root.querySelector('.drum-list')?.focus({preventScroll:true});
+    });
+  }
 }
 // 何日も続く予定なら、続く日の全部を同じ時刻にする。長さを選んだら、見えている始まりも決まったことにする。
 function setTime(row,change,undo) {
