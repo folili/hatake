@@ -1,5 +1,5 @@
 // 版の名前は bundle.cjs が中身から付ける。手で直さない。
-const cacheName = 'hatake-9c5e74cf8c2c';
+const cacheName = 'hatake-0234b4945949';
 // 畑の3Dの絵は大きいので別に置き、絵が変わったときだけ取り直す。無くても画面は開く。
 const viewName = 'hatake-view-f8e78b39545d';
 const views = ['./assets/grow/negi.webp','./assets/grow/kiwi.webp','./assets/grow/carrot.webp','./assets/grow/onion.webp','./assets/grow/rice.webp','./assets/grow/hakusai.webp',

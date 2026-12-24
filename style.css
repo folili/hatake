@@ -807,6 +807,18 @@ a.setting { display:flex; align-items:center; color:inherit; text-decoration:non
 #walk { width:100vw; height:100vh; height:100dvh; max-width:none; max-height:none; margin:0; border-radius:0; background:#b9d2e2; color:#fff; overflow:hidden; }
 #walk canvas { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; outline:none; cursor:grab; }
 #walk canvas:active { cursor:grabbing; }
+/* 3Dの上に降らせる雨と雪。絵を動かすだけなので、3Dは描き直さない。 */
+.walk-fall { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+.walk-fall::before,.walk-fall::after { content:none; position:absolute; will-change:transform; }
+.walk-fall.rain::before,.walk-fall.rain::after { content:''; inset:-470px -90px -90px; animation:fall-rain .62s linear infinite; }
+.walk-fall.rain::before { background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='420'%3E%3Cpath d='M8 379v33M8 -41v33M22 378v42M22 -42v42M37 14v36M37 -406v36M47 127v42M47 -293v42M51 80v25M51 -340v25M67 126v34M67 -294v34M82 293v29M82 -127v29M88 110v35M88 -310v35M103 392v34M103 -28v34M114 408v24M114 -12v24M127 316v36M127 -104v36M139 0v22M139 -420v22M153 110v27M153 -310v27M173 148v32M173 -272v32M187 276v42M187 -144v42M190 353v28M190 -67v28M212 196v31M212 -224v31M213 212v27M213 -208v27M237 135v24M237 -285v24M242 418v41M242 -2v41M257 305v32M257 -115v32M263 181v31M263 -239v31M281 161v27M281 -259v27M294 360v27M294 -60v27' stroke='%23f2f7fa' stroke-opacity='0.36' stroke-width='1.1' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.walk-fall.rain::after { background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='380' height='420'%3E%3Cpath d='M2 11v68M2 -409v68M54 9v72M54 -411v72M69 296v46M69 -124v46M101 362v57M101 -58v57M135 100v53M135 -320v53M168 419v75M168 -1v75M185 181v79M185 -239v79M212 236v52M212 -184v52M251 399v69M251 -21v69M288 18v73M288 -402v73M320 46v59M320 -374v59M331 312v69M331 -108v69M378 174v63M378 -246v63' stroke='%23f2f7fa' stroke-opacity='0.42' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E"); animation-duration:.46s; }
+.walk-fall.snow::before,.walk-fall.snow::after { content:''; inset:-420px -60px 0; animation:fall-snow 9s linear infinite; }
+.walk-fall.snow::before { background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22300%22 height=%22420%22%3E%3Cg fill='%23fff' fill-opacity='0.8'%3E%3Ccircle cx='153' cy='71' r='1.1'/%3E%3Ccircle cx='255' cy='53' r='1.3'/%3E%3Ccircle cx='42' cy='218' r='1.9'/%3E%3Ccircle cx='18' cy='158' r='1.4'/%3E%3Ccircle cx='220' cy='68' r='1.0'/%3E%3Ccircle cx='31' cy='201' r='1.7'/%3E%3Ccircle cx='177' cy='290' r='1.9'/%3E%3Ccircle cx='150' cy='266' r='1.2'/%3E%3Ccircle cx='26' cy='166' r='1.0'/%3E%3Ccircle cx='63' cy='315' r='1.5'/%3E%3Ccircle cx='109' cy='216' r='1.3'/%3E%3Ccircle cx='142' cy='87' r='1.7'/%3E%3Ccircle cx='181' cy='168' r='1.4'/%3E%3Ccircle cx='78' cy='201' r='1.4'/%3E%3Ccircle cx='274' cy='205' r='1.6'/%3E%3Ccircle cx='60' cy='325' r='2.0'/%3E%3Ccircle cx='267' cy='146' r='1.4'/%3E%3Ccircle cx='129' cy='162' r='1.4'/%3E%3Ccircle cx='140' cy='274' r='1.3'/%3E%3Ccircle cx='181' cy='13' r='1.8'/%3E%3Ccircle cx='169' cy='18' r='1.4'/%3E%3Ccircle cx='76' cy='38' r='1.6'/%3E%3Ccircle cx='178' cy='246' r='1.4'/%3E%3Ccircle cx='188' cy='319' r='1.7'/%3E%3Ccircle cx='258' cy='19' r='1.6'/%3E%3Ccircle cx='18' cy='197' r='1.3'/%3E%3C/g%3E%3C/svg%3E"); }
+.walk-fall.snow::after { background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22360%22 height=%22420%22%3E%3Cg fill='%23fff' fill-opacity='0.86'%3E%3Ccircle cx='241' cy='160' r='3.3'/%3E%3Ccircle cx='171' cy='98' r='2.9'/%3E%3Ccircle cx='168' cy='396' r='3.0'/%3E%3Ccircle cx='312' cy='143' r='2.9'/%3E%3Ccircle cx='201' cy='61' r='3.6'/%3E%3Ccircle cx='21' cy='299' r='3.4'/%3E%3Ccircle cx='75' cy='166' r='3.2'/%3E%3Ccircle cx='342' cy='145' r='2.8'/%3E%3Ccircle cx='103' cy='355' r='3.1'/%3E%3Ccircle cx='57' cy='60' r='3.3'/%3E%3Ccircle cx='178' cy='353' r='3.7'/%3E%3Ccircle cx='232' cy='94' r='2.5'/%3E%3Ccircle cx='340' cy='119' r='3.7'/%3E%3C/g%3E%3C/svg%3E"); animation-duration:6s; }
+@keyframes fall-rain { from { transform:rotate(5deg); } to { transform:rotate(5deg) translate3d(0,420px,0); } }
+@keyframes fall-snow { 25% { transform:translate3d(12px,105px,0); } 50% { transform:translate3d(0,210px,0); } 75% { transform:translate3d(-12px,315px,0); } to { transform:translate3d(0,420px,0); } }
+@media (prefers-reduced-motion:reduce) { .walk-fall::before,.walk-fall::after { animation:none!important; } }
 .walk-top { position:absolute; inset:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:calc(env(safe-area-inset-top) + 8px) 10px 22px 16px; background:linear-gradient(#0f1e16b8,#0f1e1600); pointer-events:none; }
 .walk-top p { font-size:22px; font-weight:750; overflow-wrap:anywhere; text-shadow:0 1px 5px #0009; }
 .walk-top small { margin-left:12px; color:#fff; font-size:17px; font-weight:600; }
@@ -819,14 +831,29 @@ a.setting { display:flex; align-items:center; color:inherit; text-decoration:non
 .walk-next button { position:absolute; top:0; left:0; display:flex; align-items:center; gap:4px; min-height:48px; padding:0 12px 0 16px; border-radius:24px; background:#fffffff0; color:#1d4a30; font-size:18px; font-weight:700; white-space:nowrap; box-shadow:0 2px 10px #0005; }
 .walk-next button[hidden] { display:none; }
 .walk-note { position:absolute; left:50%; bottom:calc(env(safe-area-inset-bottom) + 104px); transform:translateX(-50%); white-space:pre-line; width:max-content; max-width:calc(100% - 32px); padding:7px 16px; border-radius:14px; background:#12241be0; font-size:18px; font-weight:600; line-height:1.32; text-align:center; text-wrap:balance; pointer-events:none; }
-.walk-note[hidden],.walk-back[hidden] { display:none; }
+.walk-note[hidden] { display:none; }
 @media (max-height:480px) { .walk-note { top:calc(env(safe-area-inset-top) + 10px); bottom:auto; } }
-.walk-back { position:absolute; left:50%; bottom:calc(env(safe-area-inset-bottom) + 150px); transform:translateX(-50%); display:flex; align-items:center; gap:8px; min-height:54px; padding:0 22px 0 18px; border-radius:27px; background:#fffffff0; color:#1d4a30; font-size:19px; font-weight:700; white-space:nowrap; box-shadow:0 2px 10px #0005; }
 .walk-do { position:absolute; inset:auto 0 0; display:flex; gap:10px; max-width:560px; min-height:86px; margin:0 auto; padding:8px 12px calc(env(safe-area-inset-bottom) + 14px); pointer-events:none; }
 .walk-do button { flex:1; display:flex; align-items:center; justify-content:center; gap:9px; min-height:64px; padding:4px 8px; border-radius:16px; background:#fff; color:#1d4a30; font-size:20px; font-weight:750; line-height:1.25; word-break:keep-all; box-shadow:0 2px 12px #0006; pointer-events:auto; }
 .walk-do [data-walk-log] { background:var(--leaf); color:#fff; }
 .walk-do button[hidden] { display:none; }
 #walk #toast { bottom:calc(env(safe-area-inset-bottom) + 96px); }
+/* 歩くためのスティック。見えている丸の少し外から押しても動く。 */
+.walk-stick { position:absolute; left:calc(env(safe-area-inset-left) + 16px); bottom:calc(env(safe-area-inset-bottom) + 100px); display:grid; place-items:center; width:116px; height:116px; border:2px solid #ffffffb0; border-radius:50%; background:#12241b70; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; cursor:grab; }
+.walk-stick::before { content:''; position:absolute; inset:-14px; border-radius:50%; }
+.walk-stick i { width:54px; height:54px; border-radius:50%; background:#fffffff0; box-shadow:0 2px 9px #0007; pointer-events:none; transition:transform .14s ease-out; }
+.walk-stick.on { border-color:#fff; } .walk-stick.on i { transition:none; background:#fff; }
+.walk-stick[hidden],#walk:has(.walk-panel:not([hidden])) .walk-stick { display:none; }
+.walk-stick:not([hidden])~.walk-note { left:calc(50% + 62px); max-width:calc(100% - 158px); bottom:calc(env(safe-area-inset-bottom) + 108px); }
+#walk:has(.walk-stick:not([hidden])) #toast { bottom:calc(env(safe-area-inset-bottom) + 226px); }
+@media (min-width:600px) { .walk-stick:not([hidden])~.walk-note { left:50%; } }
+/* 横に持ったとき。スティックは左下のすみに置き、下のボタンはその右に並べる。 */
+@media (max-height:480px) {
+  .walk-stick { bottom:calc(env(safe-area-inset-bottom) + 14px); }
+  .walk-stick:not([hidden])~.walk-note { left:50%; top:calc(env(safe-area-inset-top) + 10px); bottom:auto; }
+  #walk:has(.walk-stick:not([hidden])) .walk-do { left:160px; margin-left:auto; margin-right:auto; }
+  #walk:has(.walk-stick:not([hidden])) #toast { bottom:calc(env(safe-area-inset-bottom) + 96px); }
+}
 /* 紙が出ている間は、紙の中のボタンにかぶせず、紙のすぐ上に出す。 */
 #walk:has(.walk-panel:not([hidden])) #toast { bottom:calc(61% + 10px); }
 #walk button:focus-visible { outline-color:#ffb13b; }
@@ -839,10 +866,7 @@ button.walk-map { padding:0; pointer-events:auto; width:112px; height:112px; bor
 .walk-map .road,.walk-atlas .road { fill:none; stroke:#fff; stroke-linejoin:round; stroke-linecap:round; }
 .walk-map .world .land,.walk-atlas .land { fill:#d9dec2; } .walk-map .world .built,.walk-atlas .built { fill:#c0b9aa; }
 .walk-map .world .own,.walk-atlas .own { stroke:#4a5a34; stroke-width:.5; }
-.walk-side { position:absolute; top:min(58%,calc(100% - env(safe-area-inset-bottom) - 266px)); display:grid; place-items:center; width:58px; height:74px; background:#12241ba8; color:#fff; }
-.walk-side.left { left:0; border-radius:0 18px 18px 0; } .walk-side.right { right:0; border-radius:18px 0 0 18px; }
-.walk-side[hidden] { display:none; }
-.walk-next button,.walk-side,.walk-back { touch-action:none; }
+.walk-next button { touch-action:none; }
 .walk-atlas { position:absolute; inset:0; overflow:auto; overscroll-behavior:contain; padding:calc(env(safe-area-inset-top) + 6px) 12px calc(env(safe-area-inset-bottom) + 20px); background:var(--bg); color:var(--text); }
 .walk-atlas[hidden] { display:none; }
 .walk-atlas>* { max-width:620px; margin-inline:auto; }

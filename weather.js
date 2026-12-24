@@ -62,7 +62,9 @@ function readForecast(data,wide,place,old) {
       hours.push({date:jmaDay(s),hour:jmaHour(s),words:String(weather[i]).slice(0,12),heat:Number.isFinite(heat)?heat:null,wind:from===undefined?'':`${+from}〜${+to}`});
     });
   }catch{hours.length=0}
-  return {area:place.area,at:Date.now(),report:near.reportDatetime.slice(0,16),days:[...days.values()].sort((a,b)=>a.date.localeCompare(b.date)),hours};
+  // 新しい発表は次の時間帯から始まる。それまでの分は、前の発表の物を取っておく。
+  const begin=hours[0]&&hours[0].date+String(hours[0].hour).padStart(2,'0'), past=[...old?.past||[],...old?.hours||[]].filter(h=>h.date>=first&&begin&&h.date+String(h.hour).padStart(2,'0')<begin).slice(-9);
+  return {past,area:place.area,at:Date.now(),report:near.reportDatetime.slice(0,16),days:[...days.values()].sort((a,b)=>a.date.localeCompare(b.date)),hours};
 }
 // 予報は1日3回（5時・11時・17時）出る。30分たっていたら取り直す。
 function refreshWeather(now=false) {
@@ -123,6 +125,13 @@ function weatherPanel() {
     <span class="weather-foot"><span>${esc(weatherPlace.name)}</span><small>${reportText()}</small><em>1週間${icon('right',17)}</em></span></button></section>`;
 }
 const hourSky=words=>({main:/^晴/.test(words)?'sun':/雪/.test(words)?'snow':/雨|みぞれ/.test(words)?'rain':'cloud'});
+// いまの天気（sun・cloud・rain・snow）。3時間ごとの予報から選び、無ければ今日の予報で決める。予報が無ければ空。
+function skyNow() {
+  const t=today(), now=new Date().getHours(), at=forecast&&[...forecast.hours,...forecast.past||[]].find(h=>h.date===t&&h.hour<=now&&now<h.hour+3);
+  if(at)return /雨|みぞれ/.test(at.words)?'rain':hourSky(at.words).main;
+  const day=forecast?.days.find(d=>d.date===t), sky=day&&skyParts(day.code);
+  return sky?sky.then&&now>=12?sky.other:sky.main:'';
+}
 function weatherBody() {
   const t=today(), now=new Date().getHours(), hours=forecast.hours.filter(h=>h.date>t||h.date===t&&h.hour+3>now), days=forecast.days.filter(d=>d.date>=t&&skyParts(d.code));
   const cells=hours.map((h,i)=>`<li${i&&h.date!==hours[i-1].date?' class="next"':''}><small>${!i||h.date!==hours[i-1].date?h.date===t?'今日':h.date===addDays(t,1)?'明日':shortDate(h.date):''}</small><b>${h.hour}時</b>${skyPic(hourSky(h.words),30)}<span>${esc(h.words)}</span><strong>${h.heat===null?'':h.heat+'°'}</strong>${h.wind?`<span class="wind">風<wbr>${h.wind}m</span>`:''}</li>`).join('');
@@ -137,6 +146,7 @@ function weatherSheet() {
   refreshWeather();
 }
 function drawWeather() {
+  walkWeather();
   const box=$('#weather'), body=$('#weather-body');
   if(box){
     const held=box.contains(document.activeElement);

@@ -111,16 +111,54 @@ function walkPlan(p) {
 }
 // 下に置く、いまを記録する2つのボタン。3Dを出せない端末でも使える。
 const walkDo=()=>`<div class="walk-do"><button type="button" data-walk-memo hidden>${icon('pen',24)}<span>様子を<wbr>メモ</span></button><button type="button" data-walk-log hidden>${icon('check',24)}<span>作業を<wbr>記録</span></button></div>`;
-// 画面の下でボタンと案内がふさぐ高さ。進む矢印は、これより上に見えるように置く。
-const walkFoot=hint=>walker.querySelector('.walk-do').offsetHeight+(hint&&innerHeight>480?118:34);
 const walkDoing=on=>walker.querySelectorAll('.walk-do button').forEach(b=>{b.hidden=!on});
+// 3Dの天気。空と地面は3Dが作り、降っている雨と雪は、その上に重ねた動く絵で見せる。
+const walkFall='<div class="walk-fall" aria-hidden="true"></div>';
+// 画面の左に置く、歩くためのスティック。●を押したまま、行きたい向きへ倒す。
+const walkStick='<div class="walk-stick" aria-hidden="true" hidden><i></i></div>';
+let stick=null;
+function stickTo(x,y) {
+  const knob=walker.querySelector('.walk-stick i'), l=Math.hypot(x,y), full=Math.min(1,l), go=full<.16?0:(full-.16)/.84;
+  if(knob)knob.style.transform=l?`translate(${(x/l*full*38).toFixed(1)}px,${(y/l*full*38).toFixed(1)}px)`:'';
+  walker.querySelector('.walk-stick')?.classList.toggle('on',!!stick);
+  walking?.view?.stick(l?x/l*go:0,l?-y/l*go:0);
+}
+function stickMove(e) {
+  if(stick?.id!==e.pointerId)return;
+  const b=stick.pad.getBoundingClientRect();
+  stickTo((e.clientX-b.left-b.width/2)/46,(e.clientY-b.top-b.height/2)/46);
+}
+function stickOff(e) {
+  if(!stick||e&&e.pointerId!==stick.id)return;
+  stick=null;stickTo(0,0);
+}
+walker.addEventListener('pointerdown',e=>{
+  const pad=e.target.closest?.('.walk-stick');
+  if(!pad||stick||!walking?.view)return;
+  e.preventDefault();stick={id:e.pointerId,pad};pad.setPointerCapture(e.pointerId);stickMove(e);
+});
+walker.addEventListener('pointermove',stickMove);
+for(const kind of ['pointerup','pointercancel','lostpointercapture'])walker.addEventListener(kind,stickOff);
+// 紙や地図が上に出たら、歩くのをやめる。
+// 畑の紙から入ったときは、その紙が3Dの下に開いたまま残る。上に出た紙だけを見る。
+const covered=()=>{const top=dialog.open&&document.elementFromPoint(innerWidth/2,innerHeight/2);return !!top&&!walker.contains(top)};
+const stickCheck=()=>{if(walking.view.busy()&&(covered()||walker.querySelector('.walk-panel:not([hidden]),.walk-atlas:not([hidden])'))){stickOff();walking.view.stick(0,0)}};
+function walkRain(at) {
+  const box=walker.querySelector('.walk-fall'), sky=walking?.sky;
+  if(box)box.className='walk-fall '+(!at.roof&&(sky==='rain'||sky==='snow')?sky:'');
+}
+function walkWeather() {
+  const sky=skyNow();
+  if(!walking?.view||walking.sky===sky)return;
+  walking.sky=sky;walking.view.weather(sky);walkRain(walking.view.where());
+}
 function openWalk(p,from=null) {
   walking?.view?.close();
   const now=walkNow(p), run=walking={place:p,rows:entries,step:walkSteps(walkCrop(p))[now]}, land=walkLand(p);
   leaveToast();
-  walker.innerHTML=`<canvas aria-label="${esc(p.name)}の中の3Dの景色。矢印キーでも動けます" tabindex="0" autofocus></canvas>
+  walker.innerHTML=`<canvas aria-label="${esc(p.name)}の中の3Dの景色。矢印キーでも動けます" tabindex="0" autofocus></canvas>${walkFall}
     <div class="walk-top"><p id="walk-label">${esc(p.name)}<small></small></p><button type="button" class="icon-btn" data-walk-close aria-label="${land}の景色を閉じる">${icon('close',26)}</button></div>
-    <div class="walk-map" aria-hidden="true"></div><p class="walk-tags"></p><div class="walk-ways"><button type="button" data-walk-out>${icon('back',22)}道へ出る</button></div><div class="walk-next"></div><button type="button" class="walk-back" data-walk-back hidden>${icon('back',22)}ふり返る</button><p class="walk-note" role="status">${land}の景色を作っています…</p>
+    <div class="walk-map" aria-hidden="true"></div><p class="walk-tags"></p><div class="walk-ways"><button type="button" data-walk-out>${icon('back',22)}道へ出る</button></div><div class="walk-next"></div>${walkStick}<p class="walk-note" role="status">${land}の景色を作っています…</p>
     ${walkDo()}
     <section class="walk-panel" aria-label="様子をメモ" hidden><div class="walk-panel-top"><b>様子をメモ</b><button type="button" class="link" data-walk-memo>閉じる</button></div><div class="signs"></div></section>`;
   if(!walker.open)walker.showModal();
@@ -129,21 +167,22 @@ function openWalk(p,from=null) {
   bindSigns(walker.querySelector('.signs'),p,{list:false,changed:()=>{
     drawWalk();requestAnimationFrame(()=>setTimeout(()=>{if(walking===run)run.view?.update(walkState(p))}));
   }});
-  const note=walker.querySelector('.walk-note'), fail=()=>{if(walking===run){run.view?.close();run.view=null;note.hidden=false;note.textContent='この端末では、3Dの景色を表示できませんでした。'}};
+  const note=walker.querySelector('.walk-note'), fail=()=>{if(walking===run){run.view?.close();run.view=null;walker.querySelector('.walk-stick').hidden=true;note.hidden=false;note.textContent='この端末では、3Dの景色を表示できませんでした。'}};
   // 先に「作っています」を描いてから、重い組み立てに入る。
   loadWalk().then(kit=>new Promise(done=>requestAnimationFrame(()=>setTimeout(()=>done(kit))))).then(kit=>{
     if(walking!==run)return;
     const plan=run.plan=walkPlan(p), canvas=walker.querySelector('canvas');
-    run.view=kit.open(canvas,{...plan,stage:now,month:+today().slice(5,7),state:walkState(p),foot:walkFoot(walkHint()),still:matchMedia('(prefers-reduced-motion: reduce)').matches,
+    run.sky=skyNow();
+    run.view=kit.open(canvas,{...plan,weather:run.sky,stage:now,month:+today().slice(5,7),state:walkState(p),still:matchMedia('(prefers-reduced-motion: reduce)').matches,
       ...from?{start:plan.m(from.at),yaw:from.yaw}:{}},{turn:walkTurn,move:walkMoved,lost:fail});
     walker.querySelector('.walk-map').innerHTML=walkMap(plan);
     walker.querySelector('.walk-next').innerHTML=plan.next.map((n,i)=>`<button type="button" data-walk-next="${i}" hidden>${esc(n.name)}へ${icon('right',18)}</button>`).join('');
-    note.textContent=walkHint()?'なぞると、見回せます\n矢印を押すと、進みます':'';note.hidden=!note.textContent;
+    note.textContent=walkHint()?'●を倒して歩く\nなぞって見回す':'';note.hidden=!note.textContent;walker.querySelector('.walk-stick').hidden=false;
     drawWalk();walkTurn(run.view.where());
   }).catch(fail);
   drawWalk();
 }
-const walkHint=()=>{try{return !localStorage.getItem(storageKey+'walked')}catch{return true}};
+const walkHint=()=>{try{return localStorage.getItem(storageKey+'walked')!=='2'}catch{return true}};
 function drawWalk() {
   if(walking.site)return drawStroll();
   const {place,step}=walking;
@@ -167,10 +206,11 @@ function walkMap({field,kiwis,rices,fields,houses}) {
 function walkTurn(at) {
   const run=walking;
   if(!run?.view)return;
+  stickCheck();
+  walkRain(at);
   walker.querySelector('.me')?.setAttribute('transform',`translate(${at.x.toFixed(2)} ${(-at.y).toFixed(2)}) rotate(${(-at.yaw*180/Math.PI).toFixed(1)})`);
-  walker.querySelector('.walk-back').hidden=!at.stuck;
   // となりの畑の名前は、その畑が見える所に出す。重なる時は、近い畑を残す。ほかのボタンの上にも出さない。
-  const taken=['.walk-ways','.walk-map'].map(q=>walker.querySelector(q)).map(b=>({left:b.offsetLeft+b.offsetWidth/2,y:b.offsetTop+b.offsetHeight/2,w:b.offsetWidth/2+8,h:b.offsetHeight/2})), mid=n=>n.ring.reduce((s,c)=>[s[0]+c[0]/n.ring.length,s[1]+c[1]/n.ring.length],[0,0]);
+  const taken=['.walk-ways','.walk-map','.walk-stick'].map(q=>walker.querySelector(q)).map(b=>({left:b.offsetLeft+b.offsetWidth/2,y:b.offsetTop+b.offsetHeight/2,w:b.offsetWidth/2+8,h:b.offsetHeight/2})), mid=n=>n.ring.reduce((s,c)=>[s[0]+c[0]/n.ring.length,s[1]+c[1]/n.ring.length],[0,0]);
   run.plan.next.map((n,i)=>({i,q:mid(n)})).sort((a,b)=>Math.hypot(a.q[0]-at.x,a.q[1]-at.y)-Math.hypot(b.q[0]-at.x,b.q[1]-at.y)).forEach(({i,q})=>{
     const b=walker.querySelector(`[data-walk-next="${i}"]`);
     if(!b)return;
@@ -186,7 +226,7 @@ function walkTurn(at) {
 function walkMoved() {
   if(!walkHint())return;
   walker.querySelector('.walk-note').hidden=true;
-  try{localStorage.setItem(storageKey+'walked','1')}catch{}
+  try{localStorage.setItem(storageKey+'walked','2')}catch{}
 }
 // メモの紙で下半分が隠れる間は、うつむいて地面を見せる。閉じたら元の高さに戻す。
 function walkMemo() {
@@ -225,20 +265,22 @@ walker.addEventListener('click',e=>{
   if(b.dataset.walkLog!==undefined&&place)return walkLog(place);
   if(b.dataset.walkMemo!==undefined){walking.site?strollMemo():walkMemo();const panel=walker.querySelector('.walk-panel');(panel.hidden?walker.querySelector('.walk-do [data-walk-memo]'):panel.querySelector('button')).focus({preventScroll:true});return}
   if(!view)return;
-  if(b.dataset.walkBack!==undefined){view.back();return walker.querySelector('canvas').focus({preventScroll:true})}
   if(b.dataset.walkNext){const {place}=walking.plan.next[+b.dataset.walkNext],at=view.where();openWalk(place,{at:walking.plan.back([at.x,at.y]),yaw:at.yaw})}
 });
-// 名前や矢印のボタンの上からなぞり始めた時は、押したことにせず、見回す。
+// 名前のボタンの上からなぞり始めた時は、押したことにせず、見回す。
 let held=null;
-walker.addEventListener('pointerdown',e=>{held=walking?.view&&e.target.closest('.walk-next button,.walk-side,.walk-back')?{id:e.pointerId,x:e.clientX,y:e.clientY,off:false}:null});
+walker.addEventListener('pointerdown',e=>{held=walking?.view&&e.target.closest('.walk-next button')?{id:e.pointerId,x:e.clientX,y:e.clientY,off:false}:null});
 walker.addEventListener('pointermove',e=>{if(held?.id!==e.pointerId||held.off||Math.hypot(e.clientX-held.x,e.clientY-held.y)<10)return;held.off=true;walking?.view?.grab(e)});
 for(const kind of ['pointerup','pointercancel'])walker.addEventListener(kind,()=>{const was=held;setTimeout(()=>{if(held===was)held=null},300)});
 walker.addEventListener('click',e=>{if(held?.off){held=null;e.preventDefault();e.stopImmediatePropagation()}},true);
 walker.addEventListener('keydown',e=>{
-  const view=walking?.view, turn={ArrowLeft:.35,ArrowRight:-.35}[e.key], go={ArrowUp:0,ArrowDown:Math.PI}[e.key];
+  const view=walking?.view, turn={ArrowLeft:.35,ArrowRight:-.35}[e.key], go={ArrowUp:1,ArrowDown:-1}[e.key];
   if(!view||turn===undefined&&go===undefined||e.target.closest('button'))return;
   e.preventDefault();
-  if(turn)view.turn(turn);else view.step(go);
+  if(turn)view.turn(turn);else view.stick(0,go);
 });
+// 上と下の矢印キーは、押している間だけ歩く。
+walker.addEventListener('keyup',e=>{if(!stick&&(e.key==='ArrowUp'||e.key==='ArrowDown'))walking?.view?.stick(0,0)});
+window.addEventListener('blur',()=>{stickOff();walking?.view?.stick(0,0)});
 // 閉じた知らせは遅れて届く。その間に次の畑を開いていたら、消さない。
 walker.addEventListener('close',()=>{if(walker.open)return;walking?.view?.close();walking=null;leaveToast();walker.innerHTML=''});

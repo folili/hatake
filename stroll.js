@@ -1,10 +1,10 @@
 'use strict';
 
-// 敷地の道を散歩する3D。地図にある畑・ハウス・家を1つの景色にまとめ、道にそって歩く。地図で選んだ所へ飛ぶこともできる。
+// 敷地の道を散歩する3D。地図にある畑・ハウス・家を1つの景色にまとめ、左のスティックで歩く。地図や名前で選んだ所へ飛ぶこともできる。
 const strollGroup=p=>{const got=[p];for(const a of got)for(const b of places)if(!got.includes(b)&&meters(a,b)<700)got.push(b);return places.filter(q=>got.includes(q))};
 const strollable=p=>places.includes(p)&&strollGroup(p).some(q=>q.shape);
 const strollName=q=>q.use==='rest'||q.use==='store'||q.use==='nursery'?usesOf(q)[q.use][0]:'';
-const strollKnown=set=>{try{if(set)localStorage.setItem(storageKey+'strolled','2');return localStorage.getItem(storageKey+'strolled')==='2'}catch{return true}};
+const strollKnown=set=>{try{if(set)localStorage.setItem(storageKey+'strolled','3');return localStorage.getItem(storageKey+'strolled')==='3'}catch{return true}};
 // 形のまん中・点との近さ。形の中なら 0。
 const ringMiddle=ring=>[0,1].map(k=>(Math.min(...ring.map(q=>q[k]))+Math.max(...ring.map(q=>q[k])))/2);
 function ringGap(ring,x,y) {
@@ -42,26 +42,27 @@ function openStroll(p=places.find(q=>q.kind==='home')||places[0],then=null) {
   walking?.view?.close();
   const month=+today().slice(5,7), now=gardenNow(month), run=walking={site:true,place:p,rows:entries,near:null,picked:null};
   leaveToast();
-  walker.innerHTML=`<canvas aria-label="畑のまわりの道の3Dの景色。矢印キーでも歩けます" tabindex="0" autofocus></canvas>
+  walker.innerHTML=`<canvas aria-label="畑のまわりの道の3Dの景色。矢印キーでも歩けます" tabindex="0" autofocus></canvas>${walkFall}
     <div class="walk-top"><p id="walk-label">${esc(p.name)}<small></small></p><button type="button" class="icon-btn" data-walk-close aria-label="散歩をやめる">${icon('close',26)}</button></div>
     <button type="button" class="walk-map" data-stroll-atlas aria-label="地図を開いて、行きたい所を選ぶ" hidden></button><p class="walk-tags"></p>
     <div class="walk-ways"><button type="button" data-stroll-in hidden>${icon('eye',22)}<span></span></button></div>
-    <div class="walk-next"></div><button type="button" class="walk-side left" data-stroll-side="1" aria-label="左の道へ進む" hidden>${icon('left',34)}</button><button type="button" class="walk-side right" data-stroll-side="-1" aria-label="右の道へ進む" hidden>${icon('right',34)}</button>
-    <p class="walk-note" role="status">景色を作っています…</p>
+    <div class="walk-next"></div>
+    ${walkStick}<p class="walk-note" role="status">景色を作っています…</p>
     ${walkDo()}
     <section class="walk-panel" aria-label="様子をメモ" hidden><div class="walk-panel-top"><b></b><button type="button" class="link" data-walk-memo>閉じる</button></div><div class="walk-crop"></div><div class="signs"></div><button type="button" class="primary walk-panel-log" data-walk-log>${icon('check',24)}作業を記録</button></section>
     <section class="walk-atlas" aria-label="行きたい所を選ぶ" hidden></section>`;
   if(!walker.open)walker.showModal();
   bringToast();
-  const note=walker.querySelector('.walk-note'), fail=()=>{if(walking===run){run.view?.close();run.view=null;note.hidden=false;note.textContent='この端末では、3Dの景色を表示できませんでした。';drawStroll()}};
+  const note=walker.querySelector('.walk-note'), fail=()=>{if(walking===run){run.view?.close();run.view=null;walker.querySelector('.walk-stick').hidden=true;note.hidden=false;note.textContent='この端末では、3Dの景色を表示できませんでした。';drawStroll()}};
   loadWalk().then(kit=>new Promise(done=>requestAnimationFrame(()=>setTimeout(()=>done(kit))))).then(kit=>{
     if(walking!==run)return;
     const plan=run.plan=strollPlan(p), canvas=walker.querySelector('canvas');
-    run.view=kit.open(canvas,{...plan,stage:now,month,visit:{ring:plan.stops.find(s=>s.place===p).ring},foot:walkFoot(!strollKnown()),still:matchMedia('(prefers-reduced-motion: reduce)').matches},
+    run.sky=skyNow();
+    run.view=kit.open(canvas,{...plan,weather:run.sky,stage:now,month,visit:{ring:plan.stops.find(s=>s.place===p).ring},still:matchMedia('(prefers-reduced-motion: reduce)').matches},
       {turn:strollTurn,lost:fail,pick:strollPick,held:()=>!walker.querySelector('.walk-panel').hidden,move:()=>{if(!strollKnown()){strollKnown(true);note.hidden=true}}});
     const small=walker.querySelector('.walk-map');small.innerHTML=strollMap(plan,run.view.roads)+'<b>地図</b>';small.hidden=false;
     walker.querySelector('.walk-next').innerHTML=plan.stops.map((s,i)=>`<button type="button" data-stroll-to="${i}" hidden>${esc(s.place.name)}</button>`).join('');
-    note.textContent=strollKnown()?'':'なぞると、見回せます\n道を押すと、そこまで歩きます\n畑を押すと、記録できます';note.hidden=!note.textContent;
+    note.textContent=strollKnown()?'':'●を倒して歩く\nなぞって見回す\n畑を押して記録';note.hidden=!note.textContent;walker.querySelector('.walk-stick').hidden=false;
     drawStroll();strollTurn(run.view.where());then?.();
   }).catch(fail);
   drawStroll();
@@ -95,16 +96,17 @@ function strollHidden({plan},at,s) {
 function strollTurn(at) {
   const run=walking;
   if(!run?.view)return;
+  stickCheck();
+  walkRain(at);
   for(const world of walker.querySelectorAll('.world'))world.setAttribute('transform',`translate(${(-at.x).toFixed(2)} ${at.y.toFixed(2)})`);
   walker.querySelector('.walk-map .me')?.setAttribute('transform',`rotate(${(-at.yaw*180/Math.PI).toFixed(1)})`);
-  ['.left','.right'].forEach((q,i)=>{walker.querySelector('.walk-side'+q).hidden=!at.sides[i]});
   // いちばん近い場所。両側に畑がある道では、向いているほうを選ぶ。
   const angle=s=>{const d=Math.atan2(-(s.mid[0]-at.x),s.mid[1]-at.y)-at.yaw;return Math.abs(Math.atan2(Math.sin(d),Math.cos(d)))};
   const list=run.plan.stops.map((s,i)=>({s,i,gap:ringGap(s.ring,at.x,at.y)})), side=q=>q.gap+(angle(q.s)>1.2?7:0), near=list.filter(q=>q.gap<16).sort((a,b)=>side(a)-side(b))[0];
   const held=!walker.querySelector('.walk-panel').hidden;
   if(!held&&near?.s!==run.near){run.near=near?.s||null;drawStroll()}
   // 見えている場所の名前。近いものから出し、重なる所には出さない。
-  const taken=['.walk-map','.walk-ways','.walk-side.left','.walk-side.right'].map(q=>walker.querySelector(q)).filter(b=>!b.hidden&&b.offsetWidth).map(b=>({x:b.offsetLeft+b.offsetWidth/2,y:b.offsetTop+b.offsetHeight/2,w:b.offsetWidth/2+6,h:b.offsetHeight/2+4}));
+  const taken=['.walk-map','.walk-ways','.walk-stick'].map(q=>walker.querySelector(q)).filter(b=>!b.hidden&&b.offsetWidth).map(b=>({x:b.offsetLeft+b.offsetWidth/2,y:b.offsetTop+b.offsetHeight/2,w:b.offsetWidth/2+6,h:b.offsetHeight/2+4}));
   let shown=0;
   for(const {s,i,gap} of list.sort((a,b)=>a.gap-b.gap)) {
     const b=walker.querySelector(`[data-stroll-to="${i}"]`), far=Math.hypot(s.mid[0]-at.x,s.mid[1]-at.y), {x,y,seen}=run.view.point(...s.mid,s.place.kind==='home'?4.6:2.7);
@@ -265,7 +267,7 @@ function strollSettle(name,picked) {
     const at=view.where(), picks=open&&run.picked?.place.name, {hit,pitch}=run;
     openStroll(next,()=>{
       const {view,plan}=walking, stop=plan.stops.find(s=>s.place.name===picks);
-      view.visit({at:[at.x,at.y]});view.look(at.yaw,stop?pitch:at.pitch);
+      view.visit({same:[at.x,at.y]});view.look(at.yaw,stop?pitch:at.pitch);
       if(stop)strollMemo(true,stop,hit);
     });
     return true;
@@ -307,7 +309,6 @@ walker.addEventListener('click',e=>{
   }
   if(d.strollAtlas!==undefined)return strollAtlas(walker.querySelector('.walk-atlas').hidden);
   if(d.strollGo)return strollGo(places[+d.strollGo]);
-  if(d.strollTo){view.reach({ring:run.plan.stops[+d.strollTo].ring});return walker.querySelector('canvas').focus({preventScroll:true})}
-  if(d.strollSide){view.aside(+d.strollSide);return walker.querySelector('canvas').focus({preventScroll:true})}
+  if(d.strollTo)return strollJump({ring:run.plan.stops[+d.strollTo].ring});
   if(d.strollIn!==undefined&&run.near)openWalk(run.near.place);
 });
