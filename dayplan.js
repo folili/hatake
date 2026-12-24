@@ -22,7 +22,7 @@ function dayPlan(date,rows=entries,from=dayTop) {
   const list=bundles(rows.filter(r=>activeCrops.includes(r.crop)&&dueDay(r)===date&&(!r.done||slotOn(r,date)))).map(list=>{
     const [r]=list, own=list.find(x=>x.at!==undefined), kept=list.map(x=>slotOn(x,date)).find(Boolean);
     // 一緒にした作業の片方だけ終わったら、残りも同じ時間に並べて出す。
-    const twin=!own&&!r.done&&r.set&&rows.filter(x=>x.done&&x.set===r.set).map(x=>slotOn(x,date)).find(Boolean);
+    const twin=!own&&!r.done&&r.set&&rows.filter(x=>x.done&&x.set===r.set&&x.crop===r.crop).map(x=>slotOn(x,date)).find(Boolean);
     if(r.done||twin){const [at,len]=twin||kept;return {list,at,len,fixed:true}}
     if(own)return {list,at:own.at,len:list.find(x=>x.len)?.len||kept?.[1]||usualLong[0],fixed:true};
     if(kept)return {list,at:kept[0],len:kept[1]};
@@ -45,9 +45,10 @@ function settled(rows) {
   const t=today(), now=minutesNow(), old=new Map(entries.map(r=>[r.id,r])), place=new Map(dayPlan(t).flatMap(p=>p.list.map(r=>[r.id,[t,p.at,p.len]])));
   const begun=now>=dayTop||rows.some(r=>slotOn(r,t)||r.done&&old.get(r.id)?.done===false), added=new Set();
   const next=rows.map(r=>{
-    if(slotOn(r,t)||dueDay(r)!==t)return r;
+    if(dueDay(r)!==t)return r;
+    // 終わりにしたら、いま見えている場所を残す（自動で置いたあとに時刻を選び直していることがある）。
     if(r.done)return old.get(r.id)?.done===false&&place.has(r.id)?{...r,slot:place.get(r.id)}:r;
-    if(!begun||r.at!==undefined)return r;
+    if(slotOn(r,t)||!begun||r.at!==undefined)return r;
     if(place.has(r.id))return {...r,slot:place.get(r.id)};
     added.add(r.id);
     return r;
