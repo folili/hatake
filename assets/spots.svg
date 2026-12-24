@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 120 120" fill="none">
+<ellipse cx="57" cy="109" rx="36" ry="4" fill="#4c4a1c" opacity=".12"/>
+<g transform="translate(-1 -6) scale(1.075)">
+<path fill="#518637" d="m7 108 12-11 4 4-12 10q-5 1-4-3"/>
+<path fill="#438c3a" d="M16 104C14 66 34 26 104 14C110 62 84 104 36 100Z"/>
+<path fill="#6eae46" d="M16 104C14 66 34 26 104 14Q59 53 16 104"/>
+<path fill="#347933" d="M24 102Q99 93 104 14C110 62 84 104 36 100Z"/>
+<path fill="#91c958" d="M23 74Q35 31 93 19 42 36 23 74"/>
+<path fill="#c6df80" opacity=".83" d="M9 108Q51 56 99 20 55 59 11 110Z"/>
+<path stroke="#c2df82" stroke-width="2.3" opacity=".63" stroke-linecap="round" d="M37 80Q35 69 39 56m-2 24q17 1 29-5M55 61q-1-11 4-22m-4 22q14 0 27-6M73 44l4-14m-4 14 17-4"/>
+<defs>
+<g id="s">
+<circle r="10.7" fill="#a6af43"/>
+<circle r="9.5" fill="#67351f"/>
+<circle cy="-.6" r="6.7" fill="#daa365"/>
+<circle cx="-.5" r="4.5" fill="#ac6638"/>
+<circle cx="-.3" cy=".2" r="3.1" fill="#f4ca8e"/>
+</g>
+</defs>
+<use xlink:href="#s" transform="translate(33 70) scale(0.94)"/>
+<use xlink:href="#s" transform="translate(53 46) scale(1.12)"/>
+<use xlink:href="#s" transform="translate(81 31) scale(0.74)"/>
+<use xlink:href="#s" transform="translate(88 54) scale(1.02)"/>
+<use xlink:href="#s" transform="translate(61 71) scale(1.15)"/>
+<use xlink:href="#s" transform="translate(43 90) scale(0.67)"/>
+<use xlink:href="#s" transform="translate(78 80) scale(0.65)"/>
+</g>
+</svg>

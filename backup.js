@@ -9,7 +9,7 @@ const canKeep=matchMedia('(pointer:coarse)').matches;
 
 function backupData() {
   return {type:'hatake-v1',made:Date.now(),mode,entries,board,...(placesBroken?{}:{places:{list:places,around:placesAround,credit:placesCredit,roads:placesRoads,built:placesBuilt,things:placesThings,soil:placesSoil}}),
-    ...(machineBroken?{}:{machines:{list:machines,logs:machineLogs}}),...(signBroken?{}:{signs}),...(weatherPlace?{weather:weatherPlace}:{})};
+    ...(machineBroken?{}:{machines:{list:machines,logs:machineLogs}}),...(signBroken?{}:{signs}),...(drugShelf().length?{drugs:drugShelf()}:{}),...(weatherPlace?{weather:weatherPlace}:{})};
 }
 // 前と中身が同じかを見るための番号。
 function backupMark() {
@@ -145,7 +145,7 @@ async function restoreFrom(files) {
   if(data.mode!==mode&&!moving) {notice(`このファイルは「${data.mode==='own'?'自分の畑':'お試し'}」用です。先に切り替えてください。`);return}
   const restored=buildBoard(data.board===undefined?board:data.board);
   const replacement=validated(data.entries,restored.keys);
-  const map=data.places===undefined?null:checkPlaces(data.places), tools=data.machines===undefined?null:checkMachines(data.machines), seen=data.signs===undefined?null:checkSigns(data.signs), region=data.weather===undefined||weatherPlace?null:checkWeatherPlace(data.weather);
+  const map=data.places===undefined?null:checkPlaces(data.places), tools=data.machines===undefined?null:checkMachines(data.machines), seen=data.signs===undefined?null:checkSigns(data.signs), shelf=data.drugs===undefined?null:checkShelf(data.drugs), region=data.weather===undefined||weatherPlace?null:checkWeatherPlace(data.weather);
   const used=new Set([replacement,tools?.list||[],tools?.logs||[]].flat().flatMap(r=>r.photos||[])), found=new Map();
   for(const {shots} of packs)for(const s of shots)if(used.has(s.id)&&!found.has(s.id))found.set(s.id,s);
   const here=new Set(await photoWork('readonly',photos=>photos.getAllKeys()).catch(()=>[])), shots=[...found.values()], lost=[...used].filter(id=>!found.has(id)&&!here.has(id)).length;
@@ -172,6 +172,7 @@ async function restoreFrom(files) {
     if(map&&!placesBroken){const {roads,things}=data.places;savePlaces(map.list,map.around,map.credit,roads&&map.roads,roads&&map.built,things&&map.things,things&&map.soil)}
     if(tools&&!machineBroken)saveMachines(tools.list,tools.logs);
     if(seen&&!signBroken)saveSigns(seen);
+    if(shelf)saveShelf(shelf);
     if(region)setWeatherPlace(region);
     if(timerDraft&&!cropKeys.includes(timerDraft.crop)){timerDraft=null;writeTimer()}
     // 戻したばかりの物は、もう外に控えがある。

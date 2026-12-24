@@ -60,7 +60,47 @@ const standardCrops = {
   piman:   {name:'ピーマン', garden:true, spare:true, picks:true, ...yearly(`種まき:2-3 育苗:2-5 土づくり:4 耕うん:4 元肥:4-5 うね立て:4-5 マルチ張り:4-5 定植:4-6 支柱立て:4-6 誘引:6-8 芽かき:5-6 追肥:5-9 水やり:5-9 草取り:5-9 薬剤散布:5-9 収穫:6-10 片づけ:10-11 見回り`),
     ...growing('定植',220,'支柱立て:0 芽かき:14 追肥:28/17/140 収穫:30','定植した日')},
   satoimo: {name:'サトイモ', garden:true, spare:true, ...yearly(`土づくり:2-3 耕うん:3-4 元肥:3-4 うね立て:3-4 種いも準備:3-4 植え付け:4-5 マルチ張り:4-5 芽かき:5-6 追肥:5-7 土寄せ:5-7 草取り:5-8 水やり:7-9 薬剤散布:6-8 収穫:10-11 貯蔵:11-12 片づけ:11-12 見回り`),
-    ...growing('植え付け',280,'芽かき:45 追肥:45/20/90 土寄せ:45/20/90 収穫:180','植え付けた日')}
+    ...growing('植え付け',280,'芽かき:45 追肥:45/20/90 土寄せ:45/20/90 収穫:180','植え付けた日')},
+  corn:    {name:'トウモロコシ', garden:true, spare:true, ...yearly(`土づくり:3-4 耕うん:3-4 元肥:4 うね立て:4 マルチ張り:4-5 種まき:4-5 鳥よけ:4-5 間引き:5-6 追肥:5-6 土寄せ:5-6 受粉:6-7 水やり:4-7 草取り:5-7 薬剤散布:6-7 収穫:7-8 片づけ:8-9 見回り`),
+    ...growing('種まき',130,'鳥よけ:0 間引き:20 追肥:30/20/60 土寄せ:40 受粉:65 収穫:86','種をまいた日')},
+  edamame: {name:'枝豆', garden:true, spare:true, ...yearly(`土づくり:3-4 耕うん:4 元肥:4 うね立て:4 マルチ張り:4-5 種まき:4-5 鳥よけ:4-5 間引き:5 土寄せ:5-6 摘心:6 追肥:6-7 水やり:6-7 草取り:5-7 薬剤散布:5-7 収穫:6-8 片づけ:7-9 見回り`),
+    ...growing('種まき',120,'鳥よけ:0 間引き:15 土寄せ:25/15/45 摘心:30 追肥:45 収穫:80','種をまいた日')},
+  soramame:{name:'ソラマメ', garden:true, spare:true, ...yearly(`土づくり:9-10 耕うん:10 元肥:10-11 うね立て:10-11 マルチ張り:10-11 種まき:10-11 育苗:10-11 定植:11 防寒:12-2 追肥:2-3 土寄せ:2-3 整枝:3 支柱立て:3-4 摘心:4 水やり:3-5 草取り:11-4 薬剤散布:3-5 収穫:5-6 片づけ:6-7 見回り`),
+    ...growing('定植',230,'防寒:20 追肥:105/28/140 土寄せ:105 整枝:115 支柱立て:135 摘心:150 収穫:190','定植した日')},
+  peanut:  {name:'落花生', garden:true, spare:true, ...yearly(`土づくり:4-5 耕うん:5 元肥:5 うね立て:5 マルチ張り:5 種の準備:5 種まき:5-6 鳥よけ:5-6 マルチ外し:7 追肥:7 土寄せ:7 水やり:7-8 草取り:5-7 薬剤散布:7-9 収穫:9-10 乾燥:9-10 貯蔵:10-12 片づけ:9-12 見回り`),
+    ...growing('種まき',190,'鳥よけ:0 マルチ外し:55 追肥:55 土寄せ:55 収穫:130','種をまいた日')},
+  ingen:   {name:'インゲン', garden:true, spare:true, picks:true, ...yearly(`土づくり:4,7 耕うん:4,7 元肥:4,7 うね立て:4,7 マルチ張り:4-5,7-8 種まき:4-5,7-8 鳥よけ:4-5,8 間引き:5,8 支柱立て:5,8 土寄せ:5-6,8-9 誘引:5-6,8-9 追肥:6-7,9 水やり:5-7,8-9 草取り:5-7,8-10 薬剤散布:5-7,8-10 収穫:6-7,9-10 片づけ:7-8,10-11 見回り`),
+    ...growing('種まき',110,'鳥よけ:0 間引き:20 支柱立て:20 土寄せ:25 追肥:40/14/70 収穫:50','種をまいた日')},
+  endo:    {name:'サヤエンドウ', garden:true, spare:true, picks:true, ...yearly(`土づくり:9-10 耕うん:10 元肥:10-11 うね立て:10-11 マルチ張り:10-11 種まき:10-11 鳥よけ:10-11 防寒:12-2 土寄せ:12,3 間引き:3 支柱立て:3 誘引:3-5 追肥:3-5 水やり:3-5 草取り:12-4 薬剤散布:3-5 収穫:4-6 片づけ:5-7 見回り`),
+    ...growing('種まき',240,'鳥よけ:0 防寒:40 土寄せ:45/85/140 間引き:130 支柱立て:130 誘引:140/10/200 追肥:155/20/200 収穫:175','種をまいた日')},
+  kabocha: {name:'カボチャ', garden:true, spare:true, ...yearly(`土づくり:3-4 種まき:3-4 育苗:3-5 耕うん:4 元肥:4 うね立て:4 マルチ張り:4 定植:4-5 摘心:5 敷きわら:5-6 整枝:5-6 受粉:5-6 摘果:6 追肥:5-7 玉直し:6-7 水やり:5-7 草取り:5-7 薬剤散布:5-7 収穫:7-8 乾燥:7-8 貯蔵:7-10 片づけ:8-9 見回り`),
+    ...growing('定植',140,'摘心:15 敷きわら:20 整枝:25/10/45 受粉:35 摘果:45 追肥:45/20/70 玉直し:70 収穫:85','定植した日')},
+  suika:   {name:'スイカ', garden:true, spare:true, ...yearly(`土づくり:3-4 種まき:3-4 育苗:3-5 耕うん:4 元肥:4-5 うね立て:4-5 マルチ張り:4-5 定植:5 摘心:5-6 敷きわら:5-6 整枝:5-6 受粉:6-7 摘果:6-7 追肥:6-7 鳥よけ:6-7 玉直し:7 水やり:5-7 草取り:5-7 薬剤散布:5-7 収穫:7-8 片づけ:8-9 見回り`),
+    ...growing('定植',130,'摘心:10 敷きわら:20 整枝:20/10/40 受粉:38 摘果:48 追肥:48 鳥よけ:55 玉直し:60 収穫:75','定植した日')},
+  zucchini:{name:'ズッキーニ', garden:true, spare:true, picks:true, ...yearly(`土づくり:3-4 種まき:3-4 育苗:3-5 耕うん:4 元肥:4 うね立て:4 マルチ張り:4-5 定植:4-5 支柱立て:4-5 敷きわら:5 受粉:5-7 追肥:6-8 下葉かき:6-8 水やり:5-8 草取り:5-7 薬剤散布:5-7 収穫:6-8 片づけ:8-9 見回り`),
+    ...growing('定植',140,'支柱立て:0 受粉:28 追肥:42/10/100 下葉かき:45/14/100 収穫:42','定植した日')},
+  goya:    {name:'ゴーヤ', garden:true, spare:true, picks:true, ...yearly(`土づくり:3-4 種まき:4-5 育苗:4-6 耕うん:4-5 元肥:5 うね立て:5 マルチ張り:5 定植:5-6 支柱立て:5-6 摘心:6 誘引:6-8 整枝:6-7 受粉:7 追肥:7-9 水やり:5-9 草取り:5-8 薬剤散布:6-9 収穫:7-10 片づけ:9-10 見回り`),
+    ...growing('定植',170,'支柱立て:0 摘心:19 誘引:21/7/90 整枝:30/14/90 受粉:50 追肥:60/10/120 収穫:84','定植した日')},
+  kansho:  {name:'サツマイモ', garden:true, spare:true, ...yearly(`土づくり:3-4 耕うん:4-5 元肥:5 うね立て:5 マルチ張り:5 植え付け:5-6 つる返し:8 水やり:5-6 草取り:5-7 薬剤散布:6-9 つる刈り:9-11 収穫:9-11 乾燥:9-11 貯蔵:10-12 片づけ:9-11 見回り`),
+    ...growing('植え付け',190,'つる返し:75 つる刈り:125 収穫:125','植え付けた日')},
+  shoga:   {name:'ショウガ', garden:true, spare:true, ...yearly(`土づくり:2-3 耕うん:3-4 元肥:3-4 うね立て:4 種の準備:4 植え付け:4-5 追肥:6-7 土寄せ:6-7 敷きわら:7 水やり:5,7-9 草取り:5-8 薬剤散布:5-9 収穫:10-11 貯蔵:11 片づけ:11-12 見回り`),
+    ...growing('植え付け',230,'追肥:65 土寄せ:65 敷きわら:80 収穫:175','植え付けた日')},
+  gobo:    {name:'ゴボウ', garden:true, spare:true, ...yearly(`土づくり:2-4 耕うん:3-5 元肥:3-5 うね立て:3-5 種まき:3-5 間引き:4-7 追肥:4-7 土寄せ:5-7 水やり:3-6 草取り:4-7 薬剤散布:4-7,9-10 収穫:11-2 貯蔵:11-2 片づけ:12-3 見回り`),
+    ...growing('種まき',340,'間引き:30/25/65 追肥:35/30/95 土寄せ:35/30/95 収穫:150/0/340','種をまいた日')},
+  kabu:    {name:'カブ', garden:true, spare:true, ...yearly(`土づくり:2-3,8-9 耕うん:3-4,8-9 元肥:3-4,9 うね立て:3-4,9 種まき:3-4,9-10 防虫ネット:3-4,9-10 間引き:4-5,9-10 追肥:4-5,10 土寄せ:4-5,10-11 水やり:3-4,9-10 草取り:4-5,9-11 薬剤散布:4-5,9-11 収穫:5-6,10-12 片づけ:6,11-1 見回り`),
+    ...growing('種まき',120,'防虫ネット:0 間引き:12/10/30 土寄せ:22 収穫:50','種をまいた日')},
+  ninniku: {name:'ニンニク', garden:true, spare:true, ...yearly(`土づくり:8-9 耕うん:9 元肥:9-10 うね立て:9-10 マルチ張り:9-10 種の準備:9-10 植え付け:9-10 芽かき:10-11,3 追肥:2-3 とう摘み:4-5 水やり:3-5 草取り:10-12,2-4 薬剤散布:11,2-4 収穫:5-6 乾燥:5-6 貯蔵:6-9 片づけ:6-7 見回り`),
+    ...growing('植え付け',280,'芽かき:30 追肥:140/30/180 とう摘み:205 収穫:235','植え付けた日')},
+  okra:    {name:'オクラ', garden:true, spare:true, picks:true, ...yearly(`土づくり:4 耕うん:4-5 元肥:4-5 うね立て:4-5 マルチ張り:4-5 種まき:5 間引き:5-6 支柱立て:6-7 敷きわら:7 追肥:7-9 下葉かき:7-10 水やり:5-9 草取り:5-8 薬剤散布:5-9 収穫:7-10 片づけ:10-11 見回り`),
+    ...growing('種まき',190,'間引き:18 支柱立て:45 追肥:68/17/130 下葉かき:75/10/160 収穫:68','種をまいた日')},
+  ichigo:  {name:'イチゴ', garden:true, spare:true, ...yearly(`土づくり:9 耕うん:9 元肥:9-10 うね立て:10 定植:10 追肥:11,2-3 防寒:12-2 下葉かき:3 マルチ張り:2-3 受粉:4 鳥よけ:4-5 摘果:4-5 水やり:10-11,3-5 草取り:11,2-4 薬剤散布:10-11,3-4 収穫:5-6 子株取り:6-8 育苗:6-10 片づけ:6-7 見回り`),
+    ...growing('定植',320,'追肥:30/105/150 下葉かき:140 マルチ張り:142 受粉:175 鳥よけ:195 収穫:210','定植した日')},
+  komatsuna:{name:'小松菜', garden:true, spare:true, ...yearly(`土づくり:2-3,8-9 耕うん:3-5,8-10 元肥:3-5,8-10 うね立て:3-5,8-10 種まき:3-11 防虫ネット:3-11 間引き:3-11 追肥:4-11 水やり:3-11 草取り:4-11 薬剤散布:4-11 収穫:4-12 片づけ:5-1 見回り`),
+    ...growing('種まき',90,'防虫ネット:0 間引き:6/9/20 追肥:15 収穫:35','種をまいた日')},
+  shungiku:{name:'春菊', garden:true, spare:true, picks:true, ...yearly(`土づくり:3,8 耕うん:3-4,8-9 元肥:3-4,8-9 うね立て:3-4,8-9 種まき:4,8-9 防虫ネット:4,8-9 間引き:4-5,9-10 追肥:5,9-11 防寒:10-12 水やり:4-5,8-10 草取り:4-5,9-11 薬剤散布:4-5,9-11 収穫:5-6,10-12 片づけ:6-7,12-1 見回り`),
+    ...growing('種まき',140,'防虫ネット:0 間引き:8/12/25 追肥:25/15/90 収穫:42','種をまいた日')},
+  nira:    {name:'ニラ', garden:true, spare:true, picks:true, ...yearly(`種まき:3-4 育苗:3-6 土づくり:5-6 耕うん:6 元肥:6 うね立て:6 定植:6-7 追肥:4-10 土寄せ:7-8 とう摘み:7-8 水やり:6-9 草取り:4-10 薬剤散布:4-10 収穫:4-10 株分け:2-3 片づけ:2-3 見回り`),
+    ...growing('定植',480,'追肥:20/20/120 土寄せ:20/20/60 収穫:290','定植した日')}
 };
 // 前の版では「防除」と呼んでいた。前の記録も、読み込むときに同じ名前へそろえる。
 const currentWork = w => w==='防除'?'薬剤散布':w;
@@ -75,7 +115,11 @@ const units = ['kg','俵','箱','袋','個','本','束','ケース','コンテ�
 const pictures = {negi:'assets/negi.svg',kiwi:'assets/kiwi.svg',carrot:'assets/carrot.svg',onion:'assets/onion.svg',rice:'assets/rice.svg',
   hakusai:'assets/hakusai.svg',daikon:'assets/daikon.svg',potato:'assets/potato.svg',cabbage:'assets/cabbage.svg',lettuce:'assets/lettuce.svg',
   spinach:'assets/spinach.svg',broccoli:'assets/broccoli.svg',tomato:'assets/tomato.svg',nasu:'assets/nasu.svg',cucumber:'assets/cucumber.svg',
-  piman:'assets/piman.svg',satoimo:'assets/satoimo.svg',garden:'assets/garden.svg'};
+  piman:'assets/piman.svg',satoimo:'assets/satoimo.svg',garden:'assets/garden.svg',
+  corn:'assets/corn.svg',edamame:'assets/edamame.svg',soramame:'assets/soramame.svg',peanut:'assets/peanut.svg',ingen:'assets/ingen.svg',
+  endo:'assets/endo.svg',kabocha:'assets/kabocha.svg',suika:'assets/suika.svg',zucchini:'assets/zucchini.svg',goya:'assets/goya.svg',
+  kansho:'assets/kansho.svg',shoga:'assets/shoga.svg',gobo:'assets/gobo.svg',kabu:'assets/kabu.svg',ninniku:'assets/ninniku.svg',
+  okra:'assets/okra.svg',ichigo:'assets/ichigo.svg',komatsuna:'assets/komatsuna.svg',shungiku:'assets/shungiku.svg',nira:'assets/nira.svg'};
 const pages = {home:['ホーム','home'], journal:['作業日誌','book'], timer:['タイマー','timer'], calendar:['カレンダー','calendar'], totals:['収穫・出荷','chart'], machines:['農機具','wrench']};
 // 農機具は、下の並びには出さず、ホームから開く。
 const navPages = Object.entries(pages).filter(([k])=>k!=='machines');
@@ -184,9 +228,17 @@ const cropId = name => 'extra-'+Array.from(name,c=>c.codePointAt(0).toString(16)
 const renamedCrops = Object.fromEntries(Object.entries({米:'rice',白菜:'hakusai',ハクサイ:'hakusai',はくさい:'hakusai',大根:'daikon',ダイコン:'daikon',だいこん:'daikon',
   ジャガイモ:'potato',じゃがいも:'potato',馬鈴薯:'potato',キャベツ:'cabbage',きゃべつ:'cabbage',レタス:'lettuce',れたす:'lettuce',ホウレンソウ:'spinach',ほうれんそう:'spinach',
   ほうれん草:'spinach',ホウレン草:'spinach',ブロッコリー:'broccoli',ぶろっこりー:'broccoli',ブロッコリ:'broccoli',トマト:'tomato',とまと:'tomato',ナス:'nasu',なす:'nasu',茄子:'nasu',
-  キュウリ:'cucumber',きゅうり:'cucumber',胡瓜:'cucumber',ピーマン:'piman',ぴーまん:'piman',サトイモ:'satoimo',さといも:'satoimo',里芋:'satoimo',里いも:'satoimo'}).map(([name,k])=>[cropId(name),k]));
+  キュウリ:'cucumber',きゅうり:'cucumber',胡瓜:'cucumber',ピーマン:'piman',ぴーまん:'piman',サトイモ:'satoimo',さといも:'satoimo',里芋:'satoimo',里いも:'satoimo',
+  トウモロコシ:'corn',とうもろこし:'corn',玉蜀黍:'corn',スイートコーン:'corn',コーン:'corn',枝豆:'edamame',エダマメ:'edamame',えだまめ:'edamame',ソラマメ:'soramame',そらまめ:'soramame',そら豆:'soramame',ソラ豆:'soramame',空豆:'soramame',落花生:'peanut',ラッカセイ:'peanut',らっかせい:'peanut',ピーナッツ:'peanut',
+  インゲン:'ingen',いんげん:'ingen',サヤインゲン:'ingen',さやいんげん:'ingen',インゲン豆:'ingen',いんげん豆:'ingen',サヤエンドウ:'endo',さやえんどう:'endo',エンドウ:'endo',えんどう:'endo',絹さや:'endo',キヌサヤ:'endo',スナップエンドウ:'endo',スナップえんどう:'endo',カボチャ:'kabocha',かぼちゃ:'kabocha',南瓜:'kabocha',スイカ:'suika',すいか:'suika',西瓜:'suika',
+  ズッキーニ:'zucchini',ずっきーに:'zucchini',ゴーヤ:'goya',ゴーヤー:'goya',ごーや:'goya',ニガウリ:'goya',にがうり:'goya',サツマイモ:'kansho',さつまいも:'kansho',さつま芋:'kansho',薩摩芋:'kansho',甘藷:'kansho',ショウガ:'shoga',しょうが:'shoga',生姜:'shoga',
+  ゴボウ:'gobo',ごぼう:'gobo',牛蒡:'gobo',カブ:'kabu',かぶ:'kabu',小カブ:'kabu',小かぶ:'kabu',蕪:'kabu',ニンニク:'ninniku',にんにく:'ninniku',オクラ:'okra',おくら:'okra',
+  イチゴ:'ichigo',いちご:'ichigo',苺:'ichigo',小松菜:'komatsuna',コマツナ:'komatsuna',こまつな:'komatsuna',春菊:'shungiku',シュンギク:'shungiku',しゅんぎく:'shungiku',ニラ:'nira',にら:'nira'}).map(([name,k])=>[cropId(name),k]));
 const currentCrop = k => Object.hasOwn(renamedCrops,k)?renamedCrops[k]:k;
 const cropLabel = k => esc(crops[k].name);
+// 「今の作物を選ぶ」での、家庭菜園の野菜の分け方。
+const vegKinds = [['実がなる野菜','tomato nasu cucumber piman okra corn kabocha suika zucchini goya ichigo'],['葉の野菜','hakusai cabbage lettuce spinach broccoli komatsuna shungiku nira'],
+  ['根・いも','daikon potato satoimo kansho shoga gobo kabu ninniku'],['豆','edamame ingen endo soramame peanut']].map(([name,list])=>[name,list.split(' ')]);
 const extraTasks = ['土づくり','耕うん','元肥','種まき','定植','水やり','追肥','草取り','薬剤散布','収穫','選別','箱詰め','出荷','片づけ','見回り'];
 const gardenTasks = ['土づくり','耕うん','元肥','種まき','植え付け','間引き','水やり','追肥','草取り','薬剤散布','収穫','片づけ','見回り'];
 // 'garden' は家庭菜園の野菜ぜんぶを指す。日誌の絞り込みとホームのカードで使う。
@@ -244,15 +296,19 @@ function manageCrops(afterSave) {
       ${pic(k)}<span><b>${esc(name)}</b>${pending?`<small>${isGarden(k)?'':'未完了の'}予定 ${pending}件</small>`:''}</span>
       <i>${icon('check',19)}</i></label>`;
   }
+  const list=keys=>keys.map(k=>choice(k,crops[k].name,activeCrops.includes(k))).join('');
   sheet(`今の作物を選ぶ${isDemo()?'<small>お試し</small>':''}`,
     `<form id="board-form">
       <div class="sheet-body">
         <p class="board-help">今、扱っている作物にチェックを入れてください。外しても予定はカレンダーに、記録は日誌に残ります。</p>
-        <div id="board-options">${[['main','出荷する作物'],['garden','家庭菜園']].map(([group,label])=>`<h3>${label}</h3>
-          <div class="board-group ${group}">${cropKeys.filter(k=>isGarden(k)===(group==='garden')).map(k=>choice(k,crops[k].name,activeCrops.includes(k))).join('')}</div>`).join('')}</div>
+        <div id="board-options"><h3>出荷する作物</h3>
+          <div class="board-group main">${list(cropKeys.filter(k=>!isGarden(k)))}</div>
+          <h3 id="garden-head">家庭菜園</h3>
+          ${[['足した野菜',cropKeys.filter(k=>isGarden(k)&&!standardCrops[k])],...vegKinds].map(([label,keys],i)=>`<div class="veg-kind"${keys.length?'':' hidden'}><h4>${label}</h4>
+          <div class="board-group garden"${i?'':' id="own-veg"'}>${list(keys)}</div></div>`).join('')}</div>
         <div><label for="new-crop">ほかの作物を追加</label>
           <div class="segmented wide">${[['garden','家庭菜園'],['main','出荷する作物']].map(([v,t],i)=>`<label><input type="radio" name="group" value="${v}" ${i?'':'checked'}><span>${t}</span></label>`).join('')}</div>
-          <div class="new-crop"><input id="new-crop" maxlength="16" placeholder="例　カボチャ" autocomplete="off">
+          <div class="new-crop"><input id="new-crop" maxlength="16" placeholder="例　モロヘイヤ" autocomplete="off">
           <button type="button" id="add-crop" class="outline">${icon('plus',18)}追加</button></div></div>
       </div>
       <div class="sheet-foot"><button type="button" data-action="close" class="outline">キャンセル</button>
@@ -278,7 +334,9 @@ function manageCrops(afterSave) {
       const group=form.elements.group.value;
       extra.push(name);
       if(group==='garden')garden.push(name);
-      $(`.board-group.${group}`).insertAdjacentHTML('beforeend',choice(cropId(name),name,true));
+      const box=$(group==='garden'?'#own-veg':'.board-group.main');
+      box.insertAdjacentHTML('beforeend',choice(cropId(name),name,true));
+      if(group==='garden')box.parentElement.hidden=false;
     }
     input.value='';
     update();
@@ -699,7 +757,7 @@ function homeScreen() {
       ${icon('plus',20)}</button>`;
   }).join('')}</div>
   <div class="dashboard"><div class="stack">${shipPanel()}${fridgePanel()}${todayPanel()}${tomorrowPanel()}${backupNote()}</div>
-    <div class="stack">${nextPlans()}${machinePanel()}${before.length?`<section class="panel recent">
+    <div class="stack">${nextPlans()}${medicPanel()}${machinePanel()}${before.length?`<section class="panel recent">
       <div class="panel-top"><h2>${icon('history',25)}昨日までの記録</h2>
       <button class="link" data-page="journal">すべて見る ${icon('right',17)}</button></div>
       ${before.map(list=>recentRow(list)).join('')}</section>`:''}</div>
@@ -859,6 +917,7 @@ function compose({row,draft,field,days=1,restored=false,done=true,date=today(),c
           <label>使った量 <small>任意</small><input name="used" maxlength="20" value="${esc(supply.amount)}" placeholder="例　100L" autocomplete="off"></label>
         </div>
         <p id="supply-note" role="status"></p>
+        <button type="button" class="link" id="supply-medic">${icon('search',18)}症状から薬を選ぶ</button>
       </div>
       ${photoField(r.photos,'畑の写真')}
       <label>メモ <small>任意</small><textarea name="note" maxlength="1500" placeholder="作業の続きや気づいたこと" rows="2">${esc(r.note)}</textarea></label>
@@ -901,6 +960,7 @@ function compose({row,draft,field,days=1,restored=false,done=true,date=today(),c
     $('#supply').hidden=!kind;
     if(kind){
       $('#supply-label').textContent=kind;
+      $('#supply-medic').hidden=work!=='薬剤散布';
       $('#supplies').innerHTML=opts([...new Set(logs().filter(x=>x.supply&&x.work===work).map(x=>x.supply.name))],'');
       supplyNote();
     }
@@ -951,6 +1011,10 @@ function compose({row,draft,field,days=1,restored=false,done=true,date=today(),c
   });
   f.work.addEventListener('input',workOptions);
   f.supply.addEventListener('input',supplyNote);
+  $('#supply-medic').onclick=()=>openMedic({crop:f.crop.value,field:f.field.value.trim(),date:f.date.value||today(),fill:s=>{
+    if(!f.supply.isConnected)return;
+    f.supply.value=s.name;f.rate.value=s.rate;f.used.value=s.amount;supplyNote();
+  }});
   form.addEventListener('click',e=>{
     if(e.target.closest('[data-garden]')){
       if(!isGarden(f.crop.value)){cropPicked=true;pickCrop(lastGarden())}
@@ -1188,6 +1252,7 @@ document.addEventListener('click',e=>{
         localStorage.removeItem(placesKey());loadPlaces();
         localStorage.removeItem(machineKey());loadMachines();
         localStorage.removeItem(signKey());loadSigns();
+        localStorage.removeItem(shelfKey());
         timerEdit=null;timerDraft=null;writeTimer();
         dialog.close();navigate('home');notice('見本を作り直しました');
       });

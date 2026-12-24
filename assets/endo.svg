@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 120 120" fill="none">
+<defs>
+<linearGradient id="np" x1=".3" x2=".42" y2="1"><stop stop-color="#82bc41"/><stop offset=".34" stop-color="#a9d85b"/><stop offset=".75" stop-color="#74b638"/><stop offset="1" stop-color="#428e3b"/></linearGradient>
+<radialGradient id="nb" cx=".37" cy=".3" r=".69"><stop stop-color="#d4ed78"/><stop offset=".69" stop-color="#9cd04b"/><stop offset="1" stop-color="#67ac36"/></radialGradient>
+<g id="ns">
+<path fill="#438734" d="M-47-8C-27-19 10 3 56-13 46-3 45 14 6 20q-45 6-53-28"/>
+<path fill="url(#np)" d="M-47-8C-24-19 5 1 56-13 44-6 46 10 6 17q-43 6-53-25"/>
+<g fill="url(#nb)" opacity=".62">
+<ellipse cx="-25" cy="-1" rx="7" ry="6"/>
+<ellipse cx="-9" cy="3" rx="7" ry="6"/>
+<ellipse cx="8" cy="4" rx="7" ry="6"/>
+<ellipse cx="25" cy="1" rx="7" ry="6"/>
+<ellipse cx="39" cy="-4" rx="5" ry="4.5"/>
+</g>
+<path fill="#e0f79d" opacity=".62" d="M-37-9Q-27-12-14-7l-9-1 4 2zM-31-1q2-5 7-4l-6 5zM-15 3q2-5 8-4l-7 5zM2 4q2-5 8-4L3 5zM19 1q2-5 8-4l-7 5z"/>
+<path fill="#d3ef7c" d="M-35-11C-13-12 7 1 52-11 11 4-16-9-35-11M-28 10Q5 23 39 3 16 23-28 10"/>
+<path fill="#2f7f38" d="M-45-12q-7-1-11-7l-4 3q5 7 13 8-2 11 10 17-2-6 0-11l9 2q-1-6-6-10l8-3q-11-5-19 1"/>
+<path fill="#80b443" d="M-58-17q7 7 15 7 6-4 13-3l-9 2 7 7-10-5 2 11q-4-5-4-10z"/>
+</g>
+</defs>
+<ellipse cx="58" cy="108" rx="43" ry="5" fill="#4c4a1c" opacity=".12"/>
+<use xlink:href="#ns" transform="translate(67 56) rotate(42) scale(.92 1)"/>
+<use xlink:href="#ns" transform="translate(52 81) rotate(32)"/>
+</svg>

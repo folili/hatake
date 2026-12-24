@@ -17,7 +17,10 @@ const workPictures={
   あぜ塗り:'assets/levee.svg',代かき:'assets/harrow.svg',田植え:'assets/planter.svg',水の見回り:'assets/paddy.svg',除草剤:'assets/bottle.svg',
   草刈り:'assets/mower.svg',中干し:'assets/crack.svg',落水:'assets/drain.svg',稲刈り:'assets/combine.svg',もみすり:'assets/huller.svg',
   袋詰め:'assets/sack.svg',秋起こし:'assets/straw.svg',
-  キウイの貯蔵:'assets/fridge.svg',自家用:'assets/eat.svg',廃棄:'assets/discard.svg',冷蔵庫の点検:'assets/inspect.svg',数え直し:'assets/tally.svg'};
+  キウイの貯蔵:'assets/fridge.svg',自家用:'assets/eat.svg',廃棄:'assets/discard.svg',冷蔵庫の点検:'assets/inspect.svg',数え直し:'assets/tally.svg',
+  摘心:'assets/pinch.svg',整枝:'assets/shears.svg',下葉かき:'assets/lowleaf.svg',敷きわら:'assets/strawbed.svg',玉直し:'assets/turn.svg',マルチ外し:'assets/unroll.svg',
+  防虫ネット:'assets/netting.svg',鳥よけ:'assets/birdnet.svg',防寒:'assets/cover.svg',とう摘み:'assets/budstalk.svg',つる返し:'assets/vinelift.svg',つる刈り:'assets/vinecut.svg',
+  子株取り:'assets/runner.svg',株分け:'assets/split.svg',ショウガの種の準備:'assets/shoga.svg',ニンニクの種の準備:'assets/ninniku.svg',落花生の種の準備:'assets/peanut.svg'};
 const workPic=(w,crop)=>{const key=[crops[crop]?.name+'の'+w,w].find(k=>Object.hasOwn(workPictures,k));return key?`<img src="${workPictures[key]}" alt="">`:icon('pen',34)};
 // 地図の畑を押して記録したことがあれば、押し方の案内はもう出さない。
 const tapKey=()=>storageKey+'tap';
@@ -187,7 +190,27 @@ const growViews=Object.fromEntries(Object.entries({
   nasu:['assets/grow/nasu.webp','植え付け:0 花が咲く:12 枝が伸びる:20 実がつく:28 収穫:35'],
   cucumber:['assets/grow/cucumber.webp','植え付け:0 つるが伸びる:10 花が咲く:22 実がつく:34 収穫:45'],
   piman:['assets/grow/piman.webp','植え付け:0 枝が分かれる:9 花が咲く:16 実がつく:23 収穫:30'],
-  satoimo:['assets/grow/satoimo.webp','植え付け:0 葉が出る:35 葉が増える:70 葉が茂る:110 収穫:180']
+  satoimo:['assets/grow/satoimo.webp','植え付け:0 葉が出る:35 葉が増える:70 葉が茂る:110 収穫:180'],
+  corn:['assets/grow/corn.webp','芽が出る:0 間引き:20 土寄せ:40 穂が出る:55 収穫:86','間引き:1 土寄せ:2'],
+  edamame:['assets/grow/edamame.webp','芽が出る:0 本葉が開く:15 花が咲く:45 さやが太る:60 収穫:80'],
+  soramame:['assets/grow/soramame.webp','植え付け:0 冬を越す:30 枝が伸びる:120 花が咲く:150 収穫:190'],
+  peanut:['assets/grow/peanut.webp','芽が出る:0 枝が広がる:25 花が咲く:45 さやが太る:75 収穫:130','マルチ外し:2'],
+  ingen:['assets/grow/ingen.webp','芽が出る:0 間引き:20 葉が茂る:30 花が咲く:40 収穫:50','間引き:1'],
+  endo:['assets/grow/endo.webp','芽が出る:0 冬を越す:30 つるが伸びる:135 花が咲く:155 収穫:175','支柱立て:2'],
+  kabocha:['assets/grow/kabocha.webp','植え付け:0 つるが伸びる:15 花が咲く:35 実が太る:50 収穫:85','受粉:2'],
+  suika:['assets/grow/suika.webp','植え付け:0 つるが伸びる:15 花が咲く:38 実が太る:52 収穫:75','受粉:2'],
+  zucchini:['assets/grow/zucchini.webp','植え付け:0 葉が増える:15 花が咲く:28 実がつく:36 収穫:42','受粉:2'],
+  goya:['assets/grow/goya.webp','植え付け:0 つるが伸びる:19 花が咲く:50 実がつく:70 収穫:84','受粉:2'],
+  kansho:['assets/grow/kansho.webp','植え付け:0 つるが伸びる:20 葉が広がる:45 いもが太る:75 収穫:125','つる返し:3'],
+  shoga:['assets/grow/shoga.webp','植え付け:0 芽が出る:35 茎が増える:65 葉が茂る:110 収穫:175','土寄せ:2'],
+  gobo:['assets/grow/gobo.webp','芽が出る:0 間引き1回目:30 間引き2回目:55 葉が茂る:95 収穫:150','間引き:1/2'],
+  kabu:['assets/grow/kabu.webp','芽が出る:0 間引き1回目:12 間引き2回目:22 玉が太る:33 収穫:50','間引き:1/2'],
+  ninniku:['assets/grow/ninniku.webp','植え付け:0 芽が伸びる:20 冬を越す:60 とうが立つ:200 収穫:235','とう摘み:3'],
+  okra:['assets/grow/okra.webp','芽が出る:0 間引き:18 茎が伸びる:32 花が咲く:48 収穫:68','間引き:1'],
+  ichigo:['assets/grow/ichigo.webp','植え付け:0 冬を越す:50 葉が増える:145 花が咲く:175 収穫:210','受粉:3'],
+  komatsuna:['assets/grow/komatsuna.webp','芽が出る:0 本葉が開く:10 間引き:15 葉が茂る:25 収穫:35','間引き:0/2'],
+  shungiku:['assets/grow/shungiku.webp','芽が出る:0 間引き:20 葉が増える:28 葉が茂る:35 収穫:42','間引き:0/1'],
+  nira:['assets/grow/nira.webp','植え付け:0 葉が増える:30 株が太る:90 冬を越す:170 収穫:290']
 }).map(([k,[src,text,marks='']])=>[k,{src,steps:text.split(' ').map(s=>s.split(':')).map(([name,from])=>({name,from:+from})),
   marks:Object.fromEntries(marks.split(' ').filter(Boolean).map(s=>s.split(':')).map(([w,to])=>[w,to.split('/').map(Number)]))}]));
 // 記録した作業から見た段階。広い畑を何日かに分けた分（間が4日まで）は1回と数える。
@@ -368,7 +391,7 @@ function bindQuick(q) {
         q.crop=added||(activeCrops.includes(q.crop)?q.crop:lastGarden()||activeCrops[0]);
         if(p)quickAgain(p,q);else quickSheet(q);
       });
-      return $('.board-group.garden').previousElementSibling.scrollIntoView({block:'start'});
+      return $('#garden-head').scrollIntoView({block:'start'});
     }
     if(d.dayPick)q.date=d.dayPick;
     else if(d.run)q.days=+d.run;
@@ -632,7 +655,7 @@ function recordSheet(row,{fresh=false,undo=new Map(),from=null,twice=false}={}) 
       ${done||fresh?'':`<button type="button" class="primary tall" id="record-done">${icon('check',24)}終わった</button>
         ${row.date>t?`<button type="button" class="outline tall" id="record-today">今日やる</button>`:`<button type="button" class="outline tall" id="record-tomorrow">明日にする</button>`}`}
       ${intoFridge?'':qtyPart}
-      ${what?`<div class="record-part"><h3>${what}</h3><div class="chips" role="group" aria-label="前に${what}">${supplies.map((s,i)=>`<button type="button" data-supply-pick="${i}" aria-pressed="false">${esc(supplyText(s))}</button>`).join('')}
+      ${what?`<div class="record-part">${row.work==='薬剤散布'?`<div class="supply-top"><h3>${what}</h3><button type="button" class="link" id="record-medic">${icon('search',18)}症状から選ぶ</button></div>`:`<h3>${what}</h3>`}<div class="chips" role="group" aria-label="前に${what}">${supplies.map((s,i)=>`<button type="button" data-supply-pick="${i}" aria-pressed="false">${esc(supplyText(s))}</button>`).join('')}
 </div>
         <label class="supply-name">名前<input name="supply" maxlength="40" value="${esc(row.supply?.name||'')}" placeholder="${what.slice(3)}の名前" list="record-supplies" autocomplete="off"></label>
         <datalist id="record-supplies">${opts([...new Set(logs().filter(r=>r.supply&&r.work===row.work).map(r=>r.supply.name))],'')}</datalist>
@@ -720,6 +743,11 @@ function recordSheet(row,{fresh=false,undo=new Map(),from=null,twice=false}={}) 
   });
   const go=(button,fn)=>{const b=$(button);if(b)b.onclick=()=>{if(!photosWaiting(form)&&now())fn(now())}};
   go('#record-edit',r=>r.stock?fridgeForm(r.work,r):compose({row:r}));
+  go('#record-medic',r=>openMedic({crop:r.crop,field:r.field,date:r.date,fill:s=>{
+    if(!form.isConnected)return;
+    f.supply.value=s.name;f.rate.value=s.rate;f.used.value=s.amount;
+    touched();saveRecord(true);mark();
+  }}));
   go('#record-done',finishPlan);
   go('#record-tomorrow',r=>movePlan(r,addDays(t,1),'明日の予定にしました'));
   go('#record-today',r=>movePlan(r,t,'今日の予定にしました'));

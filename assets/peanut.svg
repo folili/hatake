@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+<defs>
+<radialGradient id="pp" cx=".4" cy=".26" r=".79"><stop stop-color="#ffe1a2"/><stop offset=".55" stop-color="#e6ad60"/><stop offset="1" stop-color="#ab622b"/></radialGradient>
+<radialGradient id="pb" cx=".35" cy=".27" r=".8"><stop stop-color="#ed986e"/><stop offset=".47" stop-color="#b75132"/><stop offset="1" stop-color="#72251a"/></radialGradient>
+</defs>
+<ellipse cx="59" cy="108" rx="45" ry="6" fill="#4c4a1c" opacity=".12"/>
+<g transform="translate(47 49) rotate(-49) translate(-50 -24)">
+<path fill="url(#pp)" d="M1 24C3 6 20-3 37 5q13 7 25 0C77-2 94 6 96 17l4 6-4 3C94 43 76 48 62 42q-13-6-24 0C19 52 1 42 1 24"/>
+<path fill="#914817" opacity=".36" d="M2 29q10 16 34 7 15-7 28-1 20 7 32-9C94 43 76 48 62 42q-13-6-24 0C19 52 4 40 2 29"/>
+<path stroke="#b26a2e" stroke-width="2" opacity=".8" stroke-linecap="round" d="M8 13Q3 25 19 41M18 7q-4 15 13 33M29 6q-1 13 14 30M41 10l20 27M56 11l19 29M67 8q6 16 19 27M79 8q2 10 12 18M6 29Q11 18 28 6M12 36Q23 19 38 9M23 40l29-29M39 37Q52 22 73 6M56 36Q69 18 85 10M69 39q7-13 22-21M81 38l10-11"/>
+<path stroke="#fff0bb" stroke-width="1.5" opacity=".72" d="M10 27Q16 16 30 8M16 34Q25 21 40 11M30 36l22-22M60 33Q72 18 85 12M43 36Q54 23 73 8"/>
+<path fill="#fff2c6" d="M5 20Q12 0 32 6 15 7 5 20M55 10q13-10 27-4-11-1-27 4"/>
+</g>
+<g transform="translate(67 75) rotate(-27) translate(-50 -24)">
+<path fill="url(#pp)" d="M1 21q6-26 36-17 11 5 25 0C80-2 97 6 99 20c2 22-19 32-37 25q-13-6-25 0C15 54-2 40 1 21"/>
+<path fill="#ffe4a6" d="M1 21q6-26 36-17 11 5 25 0C80-2 97 6 99 20L94 30Q83 43 62 36L46 33l-8 3Q10 47 1 21"/>
+<path fill="#935022" d="M7 20Q12 0 37 9q14 5 27-1 22-6 30 12-5 19-31 11-14-5-26 1Q12 40 7 20"/>
+<path fill="url(#pb)" d="M11 20C9 3 30 0 43 13q9 10-3 16-23 12-29-9M53 22C52 8 82-4 89 15q4 17-18 17-17 0-18-10"/>
+<path fill="#672011" opacity=".44" d="M12 24q21 11 34-7 4 8-6 12-20 10-28-5M54 25q21 8 35-10 4 17-18 17-14 0-17-7"/>
+<path fill="#ffcca3" d="M15 19q2-12 15-9-9 1-15 9M58 20q5-11 18-11-12 5-18 11"/>
+<path stroke="#904619" stroke-width="2" opacity=".5" stroke-linejoin="round" d="M9 35l6 8 5-4 8 7 7-8 6 4M45 34l5 7 5-6 6 8 7-5 5 8 8-8 4 5 6-9"/>
+</g>
+</svg>

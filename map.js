@@ -40,11 +40,11 @@ const lookRules={
   high:span(.5,20),rise:span(0,8),over:span(0,3),side:span(.5,4),skirt:span(0,3),floors:v=>oneOf(v,[1,2,3,4]),face:degrees,
   story:span(2,5),clad:flag,glaze:hue,wall:hue,base:hue,box:hue,sash:hue,roof:hue,band:hue,trim:hue,lining:hue,tape:hue,post:hue,
   tile:flag,flat:flag,low:flag,posts:flag,lean:flag,wood:flag,across:flag,floor:flag,monitor:v=>{if(some(v,2).length!==2)throw Error();return [within(v[0],[.2,10]),within(v[1],[.1,3])]},
-  holes:v=>some(v,20).map(h=>{const q=checked(h,{to:degrees,at:span(0,100),wide:span(.1,40),low:span(0,10),high:span(.2,12),kind:k=>oneOf(k,['open','glass','door'])});if(q.to===undefined||q.at===undefined||!q.wide||!q.high)throw Error();return q}),
+  holes:v=>some(v,20).map(h=>{const q=checked(h,{to:degrees,at:span(0,100),wide:span(.1,40),low:span(0,10),high:span(.2,12),kind:k=>oneOf(k,['open','glass','door','slide'])});if(q.to===undefined||q.at===undefined||!q.wide||!q.high)throw Error();return q}),
   film:v=>oneOf(v,['clear','white','shade']),age:v=>oneOf(v,['old','young']),
   shutters:v=>{if(some(v,4).length!==4)throw Error();return [within(v[0],[0,40]),within(v[1],[.5,40]),oneOf(v[2],[1,2,3,4,5,6]),within(v[3],[1,10])]},
   ends:v=>some(v,2).map(e=>checked(e,{to:degrees,gap:g=>{if(some(g,2).length!==2||!(g[0]<g[1]))throw Error();return g.map(span(-1,1))},high:span(.5,20),door:q=>oneOf(q,[-1,1]),film:q=>oneOf(q,['clear','white'])})),
-  fronts:v=>some(v,20).map(f=>checked(f,{edge:span(0,300),sash:hue,base:hue,inside:hue,deep:span(.5,12),floor:v=>oneOf(v,[0,1,2,3]),parts:q=>{if(typeof q!=='string'||!/^[wbtskdo]\d{0,2}(\.\d)?( [wbtskdo]\d{0,2}(\.\d)?){0,19}$/.test(q)||q.split(' ').some(w=>!(+w.slice(1)>0)))throw Error();return q}})),
+  fronts:v=>some(v,20).map(f=>checked(f,{edge:span(0,300),sash:hue,base:hue,box:hue,inside:hue,deep:span(.5,12),gap:span(0,6),nook:q=>{if(some(q,2).length!==2)throw Error();return [within(q[0],[.3,10]),within(q[1],[.3,6])]},walls:q=>{if(some(q,2).length!==2)throw Error();return q.map(hue)},floor:v=>oneOf(v,[0,1,2,3]),parts:q=>{if(typeof q!=='string'||!/^[wbtskdon]\d{0,2}(\.\d)?( [wbtskdon]\d{0,2}(\.\d)?){0,19}$/.test(q)||q.split(' ').some(w=>!(+w.slice(1)>0)))throw Error();return q}})),
   net:v=>checked(v,{color:hue,rolled:edges,down:edges,full:edges}),parts:v=>some(v,6).map(r=>checkRing(r,12))};
 const checkLook=look=>look===undefined?{}:{look:checked(look,lookRules)};
 // 庭木・電柱・道具など、道から見える物。

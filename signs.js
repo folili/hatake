@@ -94,11 +94,12 @@ function comingWorks(p,all=false) {
 }
 // list＝付けたメモの一覧も出すか（3Dの中では、押す絵だけにする）。
 function signHtml(p,{all=false,typing=false,list=true}={}) {
-  const crop=signCrop(p), open=signsOf(p), on=(kind,work='')=>open.some(s=>s.kind===kind&&s.work===work);
+  const crop=signCrop(p), open=signsOf(p), on=(kind,work='')=>open.some(s=>s.kind===kind&&s.work===work), ill=p.use==='rest'?[]:['bug','sick'].filter(k=>on(k));
   const tile=(data,pressed,inside)=>`<button type="button" ${data} aria-pressed="${pressed}">${inside}${pressed?`<i>${icon('check',14)}</i>`:''}</button>`;
   const kinds=p.use==='store'?[]:Object.keys(signKinds).filter(k=>signKinds[k].label), works=p.use==='store'?[]:comingWorks(p,all);
   return `<h3>いまの様子</h3><div class="work-tiles sign-tiles">${kinds.map(k=>tile(`data-sign="${k}"`,on(k),`<img src="${signKinds[k].pic}" alt=""><span>${signKinds[k].label}</span>`)).join('')}
       <button type="button" data-sign-write aria-expanded="${typing}">${icon('pen',34)}<span>ひとこと</span></button></div>
+    ${ill.length?`<button type="button" class="setting" data-medic="${ill.length>1?'':ill[0]}" data-medic-field="${esc(p.name)}">${icon('search',22)}症状から薬を調べる${icon('right')}</button>`:''}
     ${typing?`<form class="sign-write"><input name="sign-text" maxlength="100" aria-label="ひとことメモ" autocomplete="off" enterkeyhint="done"><button type="submit" class="primary">メモする</button></form>`:''}
     ${works.length?`<h3>そろそろやる作業</h3><div class="work-tiles sign-tiles">${works.map(w=>tile(`data-sign-work="${esc(w)}"`,on('work',w),`${workPic(w,crop)}<span>${esc(w)}</span>`)).join('')}</div>
       ${all?'':`<button type="button" class="link center" data-sign-all>ほかの作業${icon('right',17)}</button>`}`:''}
@@ -119,7 +120,8 @@ function bindSigns(box,p,{list=true,changed=()=>{}}={}) {
     const b=e.target.closest('button'), d=b?.dataset;
     if(!b)return;
     const again=()=>{const key=Object.keys(d)[0];if(key)[...box.querySelectorAll('button')].find(x=>x.dataset[key]===d[key])?.focus({preventScroll:true})};
-    if(d.sign){after(switchSign(p,d.sign));again()}
+    // 薬を調べるボタンが、下の「作業を記録」に隠れないように、見える所まで動かす。
+    if(d.sign){after(switchSign(p,d.sign));again();if(['bug','sick'].includes(d.sign)&&signsOf(p).some(s=>s.kind===d.sign))box.querySelector('[data-medic]')?.scrollIntoView({block:'nearest'})}
     else if(d.signWork){after(switchSign(p,'work',{work:d.signWork}));again()}
     else if(d.signAll!==undefined){view.all=true;draw()}
     else if(d.signWrite!==undefined){view.typing=!view.typing;draw();box.querySelector('[name=sign-text]')?.focus()}

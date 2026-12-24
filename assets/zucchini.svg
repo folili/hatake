@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+<defs>
+    <linearGradient id="z" x2="1" y2=".06"><stop stop-color="#235936"/><stop offset=".25" stop-color="#559746"/><stop offset=".53" stop-color="#2c773d"/><stop offset="1" stop-color="#0e412d"/></linearGradient>
+  </defs>
+  <ellipse cx="50" cy="108" rx="40" ry="6" fill="#4c4a1c" opacity=".12"/>
+  <g transform="translate(60 60) rotate(45)">
+    <path fill="url(#z)" d="M0-56q15 0 17 13c3 23 2 46 5 68 3 24-3 36-21 37-19 0-25-12-24-30l5-73q1-15 18-15"/>
+    <path fill="#092f22" opacity=".38" d="M14-50c6 28-2 52 2 82 1 18-8 27-28 27q5 3 13 3c18-1 24-13 21-37-3-22-2-45-5-68z"/>
+    <path fill="#8dc268" opacity=".41" d="M-3-46Q-1 0-6 45q-3 9 2 9 5-40 1-100M9-40q-3 67-1 85l3-11z"/>
+    <path fill="#cce690" opacity=".7" d="M-15 29q1-54 6-64l-1 44-2 24q-5 16-3-4"/>
+    <path fill="#f7f5be" opacity=".8" d="M-15 30q1-25 4-33l-2 30z"/>
+    <path stroke="#bcd778" stroke-width="2.3" stroke-linecap="round" opacity=".8" d="M-5-35v2M4-40v1M10-27v2M-13-24v1M1-22v2M-6-14v1M5-10v3M12-4v1M-4 2v2M-17 10v1M4 10v1M-8 17v2M13 19v3M1 25v1M-5 34v3M-18 36v1M8 38v1M16 33v1M-12 46v1M-2 51v1M6 47v2"/>
+    <path fill="#5a812f" d="m-16-46 8-10 1-12 8-2 6 3 1 11 8 9-9-2-4 8-6-7-10 6 2-6z"/>
+    <path fill="#93b64a" d="m-7-68 4 2-1 12-9 12 5-14zM1-66l4-1 2 12 6 6-8-3z"/>
+    <path fill="#d9df8e" d="m-7-68 8-2 6 3-9 3z"/>
+    <path fill="#b1cc5e" d="m-2-64 3 1 1 10-3 4z"/>
+    <path fill="#685321" d="M-5 60q4-4 10 0-6 5-10 0"/>
+  </g>
+</svg>

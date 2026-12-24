@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+<ellipse cx="57" cy="109" rx="36" ry="4" fill="#4c4a1c" opacity=".12"/>
+<g transform="translate(-1 -6) scale(1.075)">
+<path fill="#518637" d="m7 109 12-12 4 4-12 11q-5 2-4-3"/>
+<path fill="#438c3a" d="M16 104C14 66 34 26 104 14C110 62 84 104 36 100Z"/>
+<path fill="#6eae46" d="M16 104C14 66 34 26 104 14Q59 53 16 104"/>
+<path fill="#347933" d="M24 102Q99 93 104 14C110 62 84 104 36 100Z"/>
+<path fill="#91c958" d="M23 74Q35 31 93 19 42 36 23 74"/>
+<path fill="#c6df80" opacity=".83" d="M9 109Q51 56 99 20 55 59 11 111Z"/>
+<path stroke="#c2df82" stroke-width="2.3" opacity=".63" stroke-linecap="round" d="M37 80Q35 69 39 56m-2 24q17 1 29-5M55 61q-1-11 4-22m-4 22q14 0 27-6M73 44l4-14m-4 14 17-4"/>
+<g stroke-linecap="round">
+<path stroke="#e9ef9f" stroke-opacity=".55" stroke-width="5.5" d="M93 27Q90 34 85 31C77 26 70 34 75 39Q80 44 88 44C99 44 88 66 79 58S68 40 55 46 46 62 56 64C72 66 65 79 56 83S43 85 45 75 29 63 29 84"/>
+<path stroke="#fffef5" stroke-width="2.8" d="M93 27Q90 34 85 31C77 26 70 34 75 39Q80 44 88 44"/>
+<path stroke="#fffef5" stroke-width="3.9" d="M88 44C99 44 88 66 79 58S68 40 55 46 46 62 56 64"/>
+<path stroke="#fffef5" stroke-width="4.8" d="M56 64C72 66 65 79 56 83S43 85 45 75 29 63 29 84"/>
+<path stroke="#a99239" stroke-width=".85" stroke-dasharray=".4 3 1.6 2 .1 5" opacity=".39" d="M56 64C72 66 65 79 56 83S43 85 45 75 29 63 29 84"/>
+</g>
+</g>
+</svg>

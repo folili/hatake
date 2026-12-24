@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+<defs><linearGradient id="r" x2="1" y2=".04"><stop stop-color="#a36c37"/><stop offset=".25" stop-color="#d9a868"/><stop offset=".58" stop-color="#b47a42"/><stop offset="1" stop-color="#724324"/></linearGradient></defs>
+  <ellipse cx="44" cy="108" rx="35" ry="6" fill="#4c4a1c" opacity=".12"/>
+  <g transform="translate(69 14) rotate(23)">
+    <path fill="url(#r)" d="M-11 0C-10 18-12 30-9 44s1 27 4 40l3 19q1 5 3 0l5-23q3-11 2-24C7 36 13 21 11 0Z"/>
+    <path fill="#65391d" opacity=".33" d="M11 0C13 21 7 36 8 56q1 13-2 24l-5 23q5-24 3-47T7 0Z"/>
+    <path fill="#f2cb8e" d="M-8 6q-3 21 1 37L-5 7Z"/>
+    <path stroke="#794820" stroke-width="2" stroke-linecap="round" d="M-9 14q4 3 9 2m3 9 6-1M-8 32q4 2 8 1m-3 10q5 2 10 0M-4 81l5 1m0 8 2-1"/>
+    <path fill="#613816" opacity=".45" d="M-6 70 8 54q-1 11-2 16L-5 87z"/>
+    <path stroke="#966438" stroke-width="1.4" stroke-linecap="round" d="M-9 40q0 7-5 10M5 79q3 3 3 9m-11 3-5 6"/>
+    <ellipse rx="11" ry="6" fill="#9b6132"/>
+    <ellipse rx="9" ry="4.5" fill="#f6dfad"/>
+    <ellipse rx="5" ry="2.5" fill="#dfb980"/>
+  </g>
+  <g transform="translate(104 40) rotate(61)">
+    <path fill="url(#r)" d="M-13 0Q-12 13-10 24C-9 43-10 62-6 76q2 11 4 31 1 4 3 0l4-21c5-17 4-33 6-48Q14 15 13 0Z"/>
+    <path fill="#61391e" opacity=".33" d="M13 0q1 15-2 38C9 53 10 69 5 86l-4 21q3-31 5-55L8 3Z"/>
+    <path fill="#ffda96" opacity=".83" d="M-10 5q4 37 3 58 4-28 1-57Z"/>
+    <path stroke="#814b25" stroke-width="2" stroke-linecap="round" d="M-11 13q5 3 11 2m4 7 7-1M-9 29q4 2 8 2m0 8q6 2 10 0M-8 49l7 1m4 9 4-1m-14 9 7 1m1 9 5-1m-10 9 5 1"/>
+    <path fill="#704123" opacity=".66" d="M-4 20h2l-1 3zM4 31l2-1-1 4zM-6 40l1-2 1 5zM3 46l2 1-1 3zM-6 60l2-1-1 3zM2 68l1-1v3z"/>
+    <path stroke="#9e6b38" stroke-width="1.2" stroke-linecap="round" d="M-8 52q-2 7-6 8M7 74q0 5 5 9M-5 83q-2 6-4 8m11 2 2 6"/>
+    <ellipse rx="13" ry="7" fill="#a26a38"/>
+    <ellipse rx="11" ry="5.5" fill="#fff0c7"/>
+    <ellipse rx="6" ry="3" fill="#e9ce96"/>
+  </g>
+</svg>

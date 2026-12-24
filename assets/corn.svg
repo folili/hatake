@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 120 120" fill="none">
+<defs>
+<linearGradient id="cc" x2="0" y2="1"><stop stop-color="#ffcc31"/><stop offset=".27" stop-color="#ffed86"/><stop offset=".67" stop-color="#ffcc1a"/><stop offset="1" stop-color="#ed8a0b"/></linearGradient>
+<linearGradient id="ch" x2=".26" y2="1"><stop stop-color="#9bcb47"/><stop offset=".54" stop-color="#5ba532"/><stop offset="1" stop-color="#26733d"/></linearGradient>
+<g id="ck">
+<path fill="url(#cc)" d="M0-3Q0-5 4-5t5 2v5q0 3-4 3T0 3Z"/>
+<path fill="#fff7b3" opacity=".83" d="M2-2q0-3 5-2L3-1q-1 1-1-1"/>
+</g>
+<g id="cr">
+<use xlink:href="#ck" transform="translate(-2 -19) scale(1 .67)"/>
+<use xlink:href="#ck" transform="translate(-1 -10) scale(1 .94)"/>
+<use xlink:href="#ck" y="1"/>
+<use xlink:href="#ck" transform="translate(-1 11.5) scale(1 .9)"/>
+<use xlink:href="#ck" transform="translate(-2 20) scale(1 .6)"/>
+</g>
+</defs>
+<ellipse cx="51" cy="109" rx="43" ry="5" fill="#4c4a1c" opacity=".12"/>
+<g transform="translate(60 60) rotate(-45)">
+<path fill="#9ab34e" d="M-52-8l-15 2q-4 6 0 13l16 1z"/>
+<path fill="#f1d996" d="M-67-6q4 6 0 13-7-6 0-13"/>
+<path fill="#ee920d" d="M-47 0q0-23 25-24h58C55-24 65-15 65 0S55 24 36 24h-52Q-45 21-47 0"/>
+<use xlink:href="#cr" x="-21"/><use xlink:href="#cr" x="-11"/><use xlink:href="#cr" x="-1"/><use xlink:href="#cr" x="9"/><use xlink:href="#cr" x="19"/><use xlink:href="#cr" x="29"/><use xlink:href="#cr" transform="translate(39) scale(1 .97)"/><use xlink:href="#cr" transform="translate(49) scale(.89 .83)"/>
+<use xlink:href="#ck" transform="translate(57 -7) scale(.69 .87)"/><use xlink:href="#ck" transform="translate(58 2) scale(.68 .84)"/><use xlink:href="#ck" transform="translate(56 10) scale(.62 .65)"/>
+<path fill="#31843b" d="M-55 1Q-65-6-53-22T-3-43Q-10-12-40 2z"/>
+<path fill="url(#ch)" d="M-53 4Q-64-13-33-23T17-39Q2-7-34 8Z"/>
+<path fill="#bee561" d="M-51-5Q-39-21 6-33-23-21-51-5"/>
+<path fill="url(#ch)" d="M-57-6C-30-7-6-1 17 17q10 9 24 11C0 42-49 34-57-6"/>
+<path fill="#236b35" d="M-57-6Q-31 32 41 28C0 42-49 34-57-6"/>
+<path fill="#c2df62" d="M-51-4Q-11-3 17 19-19 1-51-4M-40 7Q-9 21 13 23-18 23-40 7"/>
+</g></svg>

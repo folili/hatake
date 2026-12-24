@@ -536,6 +536,8 @@ nav {gap:clamp(12px,1.65vw,26px)}
 .timer-panel .board-help { margin-bottom:14px; }
 #board-options h3 { font-size:15px; margin:0 0 8px; }
 #board-options .board-group+h3 { margin-top:20px; }
+.veg-kind+.veg-kind { margin-top:14px; }
+.veg-kind h4 { font-size:14px; font-weight:600; color:var(--dim); margin:0 0 6px; }
 .board-group { display:grid; gap:9px; }
 .board-group.garden { grid-template-columns:repeat(auto-fit,minmax(168px,1fr)); }
 #board-options .garden .board-option { min-height:60px; padding:6px 9px; gap:7px; }
@@ -1203,3 +1205,49 @@ dialog.fresh .sheet-title h2 { color:var(--leaf); gap:7px; }
 .year-fields { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:9px; }
 .year-fields button { display:flex; align-items:center; justify-content:flex-start; gap:10px; min-height:66px; padding:8px 11px; border:1px solid var(--line); border-radius:13px; background:#fff; color:var(--text); text-align:left; } .year-fields .crop-img { flex:none; width:38px; height:38px; } .year-fields svg { flex:none; color:var(--leaf); }
 .year-fields b { display:block; font-size:18px; } .year-fields small { color:#4f6156; font-size:14px; line-height:1.35; }
+
+/* 症状から薬を調べる */
+#medic .sheet-title h2 { flex:1; min-width:0; font-size:20px; line-height:1.3; overflow-wrap:anywhere; }
+#medic .sheet-title .medic-back { margin:0 0 0 -10px; }
+#medic .sheet-body { padding-bottom:26px; }
+#medic h3 { margin:0 0 8px; font-size:16px; }
+.medic-crop { display:flex; align-items:center; flex-wrap:wrap; gap:4px 9px; min-height:36px; font-size:17px; }
+.medic-crop .crop-img { width:34px; height:34px; }
+.medic-crop span { display:inline-flex; align-items:center; gap:3px; color:var(--dim); font-size:15px; }
+.medic-crop .link { margin-left:auto; }
+.medic-list { display:grid; gap:9px; }
+.medic-row,.drug-row { position:relative; display:grid; justify-items:start; justify-content:stretch; gap:4px; width:100%; padding:12px 38px 12px 14px; border:1px solid #d5dfd4; border-radius:14px; background:#fbfdf9; color:var(--text); text-align:left; font-weight:500; line-height:1.45; }
+.medic-row>svg,.drug-row>svg { position:absolute; right:12px; top:50%; margin-top:-9px; color:var(--leaf); }
+.medic-row b,.drug-row b { color:var(--ink); font-size:18px; overflow-wrap:anywhere; }
+.medic-row>span:first-child { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; }
+.medic-row i { padding:1px 9px; border-radius:10px; font-size:13px; font-style:normal; font-weight:650; color:#4d5d53; background:#e8eee6; }
+.medic-row .sort-0 { color:#7a4414; background:#fbead2; } .medic-row .sort-1 { color:#2b6136; background:#dff0dc; }
+.medic-row .season { color:#fff; background:#b5651d; }
+.medic-row .look { font-size:16px; }
+.medic-row.off { background:none; border-style:dashed; } .medic-row.off b { color:var(--dim); }
+.medic-facts,.drug-card dl { display:grid; gap:7px; margin:0; }
+.medic-facts div,.drug-card dl div { display:grid; grid-template-columns:76px minmax(0,1fr); gap:10px; font-size:16px; line-height:1.5; }
+.medic-facts dt,.drug-card dt { color:var(--dim); font-size:14px; font-weight:600; line-height:24px; }
+.medic-facts dd,.drug-card dd { margin:0; font-weight:600; overflow-wrap:anywhere; }
+.medic-none { padding:12px 14px; border-radius:12px; background:#fdf3e2; color:#6b430f; font-size:16px; font-weight:600; line-height:1.55; }
+.medic-when { font-size:15px; font-weight:600; }
+.medic-source { color:var(--dim); font-size:13px; line-height:1.6; }
+.segmented.wide button { flex:1; padding:10px 6px; font-size:15px; line-height:1.3; }
+.drug-row b small { margin-left:8px; white-space:nowrap; }
+.drug-row .home { margin-right:4px; color:#c98a10; font-style:normal; }
+.drug-row>span { display:flex; flex-wrap:wrap; gap:5px; }
+.drug-row>span i { padding:2px 9px; border-radius:9px; background:#e8f2e5; color:#24452f; font-size:15px; font-style:normal; font-weight:650; }
+.drug-row .last { color:#7a4b12; font-weight:650; }
+.drug-home { justify-self:start; min-height:44px; padding:0 16px; border:1px solid #dbe2da; border-radius:22px; background:white; font-size:16px; }
+.drug-home[aria-pressed=true] { border-color:#d5a339; background:#fff7e0; color:#6d4a06; }
+.drug-cards { display:grid; gap:9px; }
+.drug-card { display:block; width:100%; padding:12px 14px; border:1px solid #d5dfd4; border-radius:14px; background:#fbfdf9; color:var(--text); text-align:left; font-weight:500; }
+.drug-card[aria-pressed=true] { border-color:#2a764f; background:#eef7ec; box-shadow:inset 0 0 0 1px #2a764f; }
+.drug-sums { display:grid; gap:9px; padding:14px; border-radius:14px; background:#f1f7ee; font-size:17px; line-height:1.5; }
+.drug-sums b { font-size:20px; } .drug-sums .over { color:#8d2f16; }
+.drug-mix { display:grid; gap:10px; } .drug-mix .chips { gap:6px; } .drug-mix .chips button { min-width:0; padding:0 11px; }
+.medic-do { display:grid; gap:9px; } .medic-do button { width:100%; }
+.medic-panel img { width:38px; height:38px; }
+.supply-top { display:flex; align-items:center; justify-content:space-between; gap:8px; } .supply-top h3 { margin:0; }
+#supply-medic { justify-self:start; }
+[data-medic-field] { scroll-margin-bottom:104px; }

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+<defs>
+    <linearGradient id="g" x2="1" y2=".03"><stop stop-color="#508c29"/><stop offset=".3" stop-color="#90be36"/><stop offset=".6" stop-color="#51962c"/><stop offset="1" stop-color="#216832"/></linearGradient>
+  </defs>
+  <ellipse cx="49" cy="109" rx="40" ry="5" fill="#4c4a1c" opacity=".12"/>
+  <g transform="translate(60 60) rotate(45)">
+    <path fill="#659035" d="M-4-53q5-9 0-18l5-2q5 12 1 21z"/>
+    <path fill="url(#g)" d="M0-58q-5-3-8 4-7-1-6 7-8 2-5 10-7 3-3 10-6 5-1 11-6 6-1 12-5 7 0 12-4 8 1 11-3 7 3 11-1 7 4 10-1 6 5 9-1 6 4 10l7 12 5-10q6-2 5-10 6-3 5-9 7-4 5-11 6-4 3-12 5-3 2-10 5-8 0-14 5-7-1-12 3-8-2-11 3-8-3-11 1-7-5-8 0-8-6-7-3-7-8-4"/>
+    <path fill="#205f28" opacity=".45" d="M14-41q6 14 2 23 4 9 0 15 3 8-1 13 2 8-2 12 1 6-3 11 0 8-4 11L0 71l5-10q6-2 5-10 6-3 5-9 7-4 5-11 6-4 3-12 5-3 2-10 5-8 0-14 5-7-1-12 3-8-2-11 3-8-3-11z"/>
+    <g stroke-linecap="round">
+      <path stroke="#347725" stroke-width="9" d="M-6-41l-1 4M-10-27v5M-11-11l1 3M-10 2q-2 3 0 7M-9 20v2M-7 32l1 4M-4 46v1M5-45v1M6-34l1 5M6-17l-1 5M3-1l2 4M4 13l-1 6M3 29l-1 3M4 42v1"/>
+      <path stroke="#aedb50" stroke-width="7" d="M-7-43l-1 4M-11-29v5M-12-13l1 3M-11 0q-2 3 0 7M-10 18v2M-8 30l1 4M-5 44v1"/>
+      <path stroke="#86bc38" stroke-width="7" d="M4-47v1M5-36l1 5M5-19l-1 5M2-3l2 4M3 11l-1 6M2 27l-1 3M3 40v1"/>
+      <path stroke="#6cab35" stroke-width="6" d="M13-38l1 3M16-25l-1 5M15-10v1M17 0l-1 5M15 14v1M13 24l-2 4M10 35v1M3 51v1M-1 59v1"/>
+      <path stroke="#c8ea72" stroke-width="4" d="M-5-51v1M-14-37v1M-18-25v2M-19-14v1M-20-5v2M-20 6v1M-19 15v1M-16 26v1M-13 36v1M-7 52v1"/>
+      <path stroke="#e5f991" stroke-width="2.4" d="M-8-44l-1 2M-12-30v4M-13-14v2M-12-1l-1 4M-11 17v2M-9 29v3M4-37v2M4-20v2M1-4v2M2 10v3"/>
+      <path stroke="#8abf3b" stroke-width="3.6" d="M-3-31v1M-4-19v2M-4-5v2M-4 11v1M-3 25v1M-2 37v1M10-10v1M11 5v1M9 20v1M-2 51v1"/>
+      <path stroke="#b1d858" stroke-width="3" d="M-15-19v1M-16-7v2M-16 11v1M-16 20v2M-11 40v1M-1-52v1M-2-36v1M-3-24v1M-3 3v1"/>
+    </g>
+  </g>
+</svg>

@@ -1,11 +1,15 @@
 // 版の名前は bundle.cjs が中身から付ける。手で直さない。
-const cacheName = 'hatake-5880a21ca0c5';
+const cacheName = 'hatake-9c5e74cf8c2c';
 // 畑の3Dの絵は大きいので別に置き、絵が変わったときだけ取り直す。無くても画面は開く。
-const viewName = 'hatake-view-e3eaf85074df';
+const viewName = 'hatake-view-f8e78b39545d';
 const views = ['./assets/grow/negi.webp','./assets/grow/kiwi.webp','./assets/grow/carrot.webp','./assets/grow/onion.webp','./assets/grow/rice.webp','./assets/grow/hakusai.webp',
   './assets/grow/daikon.webp','./assets/grow/potato.webp','./assets/grow/cabbage.webp','./assets/grow/lettuce.webp','./assets/grow/spinach.webp','./assets/grow/broccoli.webp',
-  './assets/grow/tomato.webp','./assets/grow/nasu.webp','./assets/grow/cucumber.webp','./assets/grow/piman.webp','./assets/grow/satoimo.webp'];
-const files = ['./','./index.html','./early.js','./app.js','./timer.js','./map.js','./photo.js','./machine.js','./fridge.js','./signs.js','./quick.js','./look.js','./stroll.js','./year.js','./weather.js','./backup.js','./walk.js','./style.css','./manifest.webmanifest',
+  './assets/grow/tomato.webp','./assets/grow/nasu.webp','./assets/grow/cucumber.webp','./assets/grow/piman.webp','./assets/grow/satoimo.webp',
+  './assets/grow/corn.webp','./assets/grow/edamame.webp','./assets/grow/soramame.webp','./assets/grow/peanut.webp','./assets/grow/ingen.webp',
+  './assets/grow/endo.webp','./assets/grow/kabocha.webp','./assets/grow/suika.webp','./assets/grow/zucchini.webp','./assets/grow/goya.webp',
+  './assets/grow/kansho.webp','./assets/grow/shoga.webp','./assets/grow/gobo.webp','./assets/grow/kabu.webp','./assets/grow/ninniku.webp',
+  './assets/grow/okra.webp','./assets/grow/ichigo.webp','./assets/grow/komatsuna.webp','./assets/grow/shungiku.webp','./assets/grow/nira.webp'];
+const files = ['./','./index.html','./early.js','./app.js','./timer.js','./map.js','./photo.js','./machine.js','./fridge.js','./signs.js','./drug.js','./drugs.js','./quick.js','./look.js','./stroll.js','./year.js','./weather.js','./backup.js','./walk.js','./style.css','./manifest.webmanifest',
   './assets/mark.svg','./assets/farm.webp','./assets/negi.svg','./assets/kiwi.svg','./assets/carrot.svg','./assets/onion.svg','./assets/rice.svg',
   './assets/hakusai.svg','./assets/daikon.svg','./assets/potato.svg','./assets/garden.svg','./assets/cabbage.svg','./assets/lettuce.svg','./assets/spinach.svg','./assets/broccoli.svg',
   './assets/tomato.svg','./assets/nasu.svg','./assets/cucumber.svg','./assets/piman.svg','./assets/satoimo.svg','./assets/stake.svg','./assets/sprout.svg',
@@ -17,6 +21,12 @@ const files = ['./','./index.html','./early.js','./app.js','./timer.js','./map.j
   './assets/dry.svg','./assets/dryer.svg','./assets/hang.svg','./assets/huller.svg','./assets/levee.svg','./assets/mound.svg','./assets/mulch.svg','./assets/peel.svg',
   './assets/pollen.svg','./assets/ridge.svg','./assets/rinse.svg','./assets/ripen.svg','./assets/seedpotato.svg','./assets/sort.svg','./assets/sticks.svg','./assets/store.svg',
   './assets/straw.svg','./assets/sunshears.svg','./assets/tie.svg','./assets/tray.svg','./assets/trim.svg','./assets/unroll.svg','./assets/wash.svg','./assets/wind.svg',
+  './assets/corn.svg','./assets/edamame.svg','./assets/soramame.svg','./assets/peanut.svg','./assets/ingen.svg','./assets/endo.svg','./assets/kabocha.svg','./assets/suika.svg',
+  './assets/zucchini.svg','./assets/goya.svg','./assets/kansho.svg','./assets/shoga.svg','./assets/gobo.svg','./assets/kabu.svg','./assets/ninniku.svg','./assets/okra.svg',
+  './assets/ichigo.svg','./assets/komatsuna.svg','./assets/shungiku.svg','./assets/nira.svg','./assets/pinch.svg','./assets/lowleaf.svg','./assets/strawbed.svg','./assets/turn.svg',
+  './assets/swarm.svg','./assets/holes.svg','./assets/trail.svg','./assets/scrape.svg','./assets/powder.svg','./assets/rust.svg','./assets/mold.svg','./assets/spots.svg',
+  './assets/mosaic.svg','./assets/yellow.svg','./assets/burn.svg','./assets/wilt.svg','./assets/rotten.svg','./assets/gall.svg','./assets/bore.svg','./assets/rough.svg',
+  './assets/netting.svg','./assets/birdnet.svg','./assets/cover.svg','./assets/budstalk.svg','./assets/vinelift.svg','./assets/vinecut.svg','./assets/runner.svg','./assets/split.svg',
   './assets/icon-180.png','./assets/icon-192.png','./assets/icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(cacheName).then(c => c.addAll(files.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));

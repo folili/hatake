@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 120 120" fill="none">
+<defs>
+<linearGradient id="ig" x2=".01" y2="1"><stop stop-color="#589e3f"/><stop offset=".3" stop-color="#92c74c"/><stop offset=".67" stop-color="#45913a"/><stop offset="1" stop-color="#1f6538"/></linearGradient>
+<g id="ip">
+<path fill="#478231" d="M46-4q5-2 8-7l4 2q-2 7-11 10z"/>
+<path fill="url(#ig)" d="M-59-8q8 3 18 2 9-1 17 1 6 1 12 0l27-2q16-1 29 1 7 1 5 7-1 4-8 4-21-1-44 2-22 3-39-3-11-3-17-12"/>
+<path fill="#236d37" opacity=".8" d="M-59-8C-41 9-22 5 2 3Q13 1 38 2q8 1 11-3 1 6-8 6-21-1-44 2-22 3-39-3-11-3-17-12"/>
+<path fill="#c4e681" d="M-48-4q12-2 22 0 13 2 30-1-18 5-31 3-10-2-21-2m56-1q20-3 32 0z"/>
+<path fill="#337734" d="M41-7q6 3 10 0 1 6-5 10l-1-5-6-2z"/>
+<path fill="#b7d665" d="M45-5q8-3 9-6l1 2q-4 4-10 4"/>
+</g>
+</defs>
+<ellipse cx="53" cy="109" rx="44" ry="5" fill="#4c4a1c" opacity=".12"/>
+<g transform="translate(60 61) rotate(-45) scale(.93)">
+<use xlink:href="#ip" transform="translate(0 -16) rotate(-2) scale(.94 1)"/>
+<use xlink:href="#ip" transform="translate(3 25) rotate(-2) scale(1.01 1)"/>
+<use xlink:href="#ip" transform="translate(-5 -6) rotate(2)"/>
+<use xlink:href="#ip" transform="translate(-3 14) rotate(2) scale(1.04 1)"/>
+<use xlink:href="#ip" transform="translate(2 4) rotate(-1) scale(1.02 1.1)"/>
+<path fill="#a26429" d="M4-24Q11 1 7 30l8-1q5-28-3-53z"/>
+<path fill="#ebbc63" d="M4-24Q11 1 7 29l6-1q5-25-3-52z"/>
+<path fill="#ffdf8c" d="M5-23q6 18 4 39 4-19-1-39z"/>
+<path fill="#ca8837" d="M12-24q-3 32-9 51l3 2q8-25 10-52z"/>
+<path fill="#ffdb83" d="M12-24q-3 32-9 51l2 1q7-25 9-51z"/>
+</g>
+</svg>
