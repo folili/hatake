@@ -451,10 +451,20 @@ function drawMap() {
 }
 // 一度でも2本指で広げた端末には、使い方の案内を出さない。
 const pinchKnown=()=>{try{return !!localStorage.getItem(storageKey+'pinch')}catch{return true}};
+// 地図の使い方。覚えた分は消える。2本指の分は、指で触れる画面だけに出す。
+function mapHint() {
+  const tap=!tapKnown(), pinch=!pinchKnown();
+  return tap||pinch?`<p class="map-hint${tap?' always':''}">${tap?'畑を押して記録':''}${pinch?`<span class="pinch-hint">${tap?'、':''}2本指で拡大</span>`:''}</p>`:'';
+}
+// 地図の出典。いつもは1行だけ見せ、押すと注意書きまで出る。
+function mapCredit() {
+  const i=placesCredit.indexOf('。')+1, rest=i&&placesCredit.slice(i).trim();
+  return !placesCredit?'':rest?`<details class="map-credit"><summary>${esc(placesCredit.slice(0,i-1).replace(/（[^（）]*）/g,''))}</summary>${esc(placesCredit)}</details>`:`<p class="map-credit">${esc(placesCredit)}</p>`;
+}
 function fieldMap() {
   const {main,far}=placeGroups(), shapes=drawMap();
   return `<div class="map-view"><svg class="field-map" viewBox="0 0 ${mapWidth} ${mapBase.height}" role="group" aria-label="畑の地図"><g class="map-ink">${shapes}</g></svg></div>
-    ${tapKnown()?'':'<p class="map-hint always">畑を押すと、そこでやった作業を記録できます。</p>'}${pinchKnown()?'':'<p class="map-hint">2本指で広げると、近づいて見られます。</p>'}
+    ${mapHint()}
     ${mapBase.rough?'<p class="map-note">見やすいように、大きさと間隔は実際と変えています。</p>':''}${far.length?farMap(far,main):''}`;
 }
 
@@ -532,7 +542,7 @@ document.addEventListener('pointerdown',e=>{
   mapMoved=true;
   holdFingers();
   try{localStorage.setItem(storageKey+'pinch','1')}catch{}
-  $('.map-hint:not(.always)')?.remove();
+  const hint=$('.map-hint');if(hint)hint.outerHTML=mapHint();
 });
 // 描き直しで指の下の畑が入れ替わっても、動きを受け取り続ける。
 function holdFingers() {
@@ -592,9 +602,9 @@ function mapPanel() {
       ${isDemo()?`<button class="link" data-action="own-map">${icon('pin',17)}自分の地図</button>`:`<button class="link" data-action="places">${icon('pen',17)}地図を直す</button>`}<button type="button" class="outline map-whole" data-whole>全体に戻す</button></div>
     ${fieldMap()}
     ${places.some(strollable)?`<button type="button" class="outline stroll-open" data-action="stroll">${icon('walk',24)}道を散歩する</button>`:''}
-    ${isDemo()?'<p class="map-note">これは見本の地図です。ここを直しても、自分の畑の地図にはなりません。</p>':''}
+    ${isDemo()?'<p class="map-note">これは見本の地図です。</p>':''}
     ${missing.length?`<p class="map-note">地図に無い畑の作業もあります：${missing.map(esc).join('、')}</p>`:''}
-    ${placesCredit?`<p class="map-credit">${esc(placesCredit)}</p>`:''}</section>`;
+    ${mapCredit()}</section>`;
 }
 
 const usualLabel=p=>p.use?usesOf(p)[p.use][0]:placeFixed(p)?cropLabel(placeFixed(p)):'';

@@ -104,12 +104,12 @@ function machineCard(m) {
   return `<button type="button" class="machine-card ${due?.near?'near':''}" data-machine="${m.id}">${machinePic(m)}<span><b>${esc(m.name)}</b>${lines.filter(Boolean).map(s=>`<small>${esc(s)}</small>`).join('')}</span></button>`;
 }
 const machineGrid=()=>`<div class="machine-grid">${machines.map(machineCard).join('')}</div>`;
-function machinePanel() {
-  if(machineBroken)return `<section class="panel machine-panel"><p class="map-note">農機具の記録を読み込めませんでした。畑の記録はそのまま使えます。</p></section>`;
-  if(!machines.length)return `<section class="panel machine-panel map-empty"><span>${icon('wrench',22)}農機具を入れておくと、オイル交換などの時期がわかります</span>
-    <button class="outline" data-machine-new>農機具を入れる</button></section>`;
-  return `<section class="panel machine-panel"><div class="panel-top"><h2>${icon('wrench',23)}農機具</h2>
-      <button class="link" data-page="machines">整備の記録 ${icon('right',17)}</button></div>${machineGrid()}</section>`;
+// ホームの小さい札。
+const machineTrouble=()=>machineBroken?'<section class="panel machine-panel"><p class="map-note">農機具の記録を読み込めませんでした。畑の記録はそのまま使えます。</p></section>':'';
+function machineTile() {
+  if(machineBroken)return '';
+  const near=machineDues().filter(x=>x.near).length;
+  return homeTile('農機具',near?`整備が近い ${near}件`:machines.length?'整備の記録':'整備の時期',icon('wrench',26),'data-page="machines"',near?'machine near':'machine');
 }
 // 時期が近い物だけ、ホームのいちばん上で知らせる。今日の分は「今日の作業」に出すので、ここには出さない。
 function machineAlert() {

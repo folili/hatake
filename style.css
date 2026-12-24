@@ -659,6 +659,7 @@ nav {gap:clamp(12px,1.65vw,26px)}
 @media(max-width:380px) { .map-panel.zoomed h2 small { display:none; } }
 .map-hint { display:none; margin-top:10px; font-size:14px; line-height:1.6; color:var(--dim); }
 @media (pointer:coarse) { .map-hint { display:block; } }
+@media not (pointer:coarse) { .pinch-hint { display:none; } }
 .field-map .map-detail { font-size:12px; font-weight:600; stroke-width:3px; }
 .map-field.close { opacity:1; }
 .crate { fill:none; stroke:#7b5a35; stroke-width:1.9; stroke-linejoin:round; }
@@ -682,6 +683,10 @@ nav {gap:clamp(12px,1.65vw,26px)}
 .map-note { margin-top:10px; font-size:14px; line-height:1.6; color:var(--dim); }
 .field-map .pad { fill:none; stroke:transparent; stroke-width:20; pointer-events:stroke; cursor:pointer; }
 .map-credit { overflow-wrap:anywhere; margin-top:8px; font-size:12px; line-height:1.6; color:var(--dim); }
+.map-credit summary { display:block; min-height:32px; padding:6px 0; cursor:pointer; }
+.map-credit summary::-webkit-details-marker { display:none; }
+.map-credit summary::after { content:'›'; display:inline-block; margin-left:6px; font-size:15px; line-height:1; transform:rotate(90deg); }
+.map-credit[open] summary::after { transform:rotate(-90deg); }
 .map-empty { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding-top:15px; font-size:15px; font-weight:600; }
 .map-empty span { flex:1 1 210px; display:flex; align-items:center; gap:9px; }
 .map-empty svg { color:var(--leaf); }
@@ -702,7 +707,7 @@ a.setting { display:flex; align-items:center; color:inherit; text-decoration:non
 .place-help { font-size:14px; line-height:1.7; color:#506356; }
 .sheet-body label.tick { display:flex; align-items:center; gap:10px; min-height:44px; }
 .sheet-body label.tick input { width:24px; height:24px; min-height:0; margin:0; flex:none; accent-color:#297649; }
-/* ホームは、朝・畑・とったあと・夕方の順に上から並べる。パソコンでは地図を右に置く。 */
+/* ホームは、今日の作業・地図・記録・今日やったこと・これからの予定の順。パソコンでは地図を右に置く。 */
 .home .morning,.home .day-done { margin-top:20px; }
 .home .no-crops { margin-bottom:20px; }
 @media(min-width:781px) {
@@ -714,11 +719,56 @@ a.setting { display:flex; align-items:center; color:inherit; text-decoration:non
   .home .morning,.home .day-done { margin-top:14px; }
   .home .board-bar { margin-top:18px; }
 }
-.none,.carry { padding:15px 0 13px; font-size:16px; line-height:1.6; color:var(--dim); }
-.carry { padding:11px 0; font-size:15px; border-top:1px solid var(--line); }
-.none+.carry { padding-top:0; border:0; }
-.tomorrow h2 { white-space:nowrap; }
-.tomorrow h2 small { display:block; margin-top:1px; font-size:14px; font-weight:600; line-height:1.4; color:var(--dim); }
+.none { padding:15px 0 13px; font-size:16px; line-height:1.6; color:var(--dim); }
+.tomorrow h3 { display:flex; align-items:baseline; gap:8px; margin:0; padding-top:12px; font-size:15px; color:var(--text); }
+.tomorrow h3 small { font-size:14px; font-weight:600; color:var(--dim); }
+.tomorrow .none { padding:6px 0 13px; }
+.later { border-top:1px solid var(--line); }
+/* 今日の予定。手帳の1日のページのように、時間の目盛りに並べる */
+.anytime { display:flex; gap:9px; border-bottom:1px solid var(--line); }
+.anytime>span { flex:none; padding-top:14px; font-size:14px; line-height:1.4; font-weight:600; color:var(--dim); }
+.anytime>div { flex:1; min-width:0; }
+.tasks .any-row { min-height:48px; }
+.tasks .any-row .check { margin:0; }
+.tasks .any-row .row-detail { display:flex; flex-wrap:wrap; align-items:baseline; align-content:center; gap:0 9px; }
+.any-row .slot-sub { font-size:14px; }
+.day-hours { position:relative; margin:16px 0 14px; }
+.day-hours .hour { position:absolute; left:42px; right:0; height:0; border-top:1px solid #e1e7dd; }
+.day-hours .hour span { position:absolute; right:calc(100% + 6px); top:-10px; font:600 13px/20px inherit; font-size:13px; line-height:20px; font-weight:600; font-style:normal; white-space:nowrap; color:var(--dim); }
+.slots { position:absolute; inset:0 0 0 42px; }
+.lunch { position:absolute; left:0; right:0; display:flex; align-items:center; padding-left:13px; border-radius:8px; font-size:13px; line-height:1; color:#6d7a70; background:repeating-linear-gradient(135deg,#f0f3ed 0 6px,#f8faf6 6px 12px); }
+.tasks .slot { position:absolute; min-height:0; overflow:hidden; border:1px solid #2b48291c; border-left:5px solid var(--fg); border-radius:10px; background:var(--tag); }
+.tasks .slot .check { width:42px; margin:0; }
+.tasks .slot .check span { background:#fff; }
+.tasks .slot.done { background:#f1f4ef; border-left-color:#a9bcae; }
+.tasks .slot.done .check span { background:#38865b; }
+.day-plan .row-detail { display:grid; grid-template:none; align-content:center; justify-items:start; gap:1px; padding:0 8px 0 0; }
+.day-plan .work { flex:none; max-width:100%; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; font-size:16px; line-height:20px; }
+.slot-sub { display:flex; flex-wrap:wrap; gap:0 9px; font-size:13px; line-height:17px; font-weight:500; color:#4d5d52; overflow-wrap:anywhere; }
+.slot-sub em { font-style:normal; color:#a65825; }
+.tasks .slot.narrow { border-right:3px solid #fff; }
+.tasks .slot.narrow .check { width:34px; }
+.tasks .slot.narrow .row-detail { padding-right:3px; }
+.tasks .slot.narrow .work { font-size:15px; line-height:19px; }
+.slot.narrow .slot-sub { gap:0 6px; }
+.when { white-space:nowrap; }
+.now-line { position:absolute; z-index:1; left:37px; right:0; height:2px; margin-top:-1px; background:#d2452d80; pointer-events:none; }
+.now-line:before { content:''; position:absolute; left:-4px; top:-4px; width:10px; height:10px; border-radius:50%; background:#d2452d; }
+.record-part.time-part .chips { margin:0; }
+.record-part.time-part .chips+h3 { margin-top:16px; }
+/* たまに見る物の、小さい札 */
+.home-tiles { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.home-tiles:empty { display:none; }
+.home-tile { justify-content:flex-start; gap:8px; min-width:0; min-height:70px; padding:10px 9px; text-align:left; border:1px solid var(--line); border-radius:16px; background:#fff; }
+.home-tile:last-child:nth-child(odd) { grid-column:1 / -1; }
+.home-tile .tile-mark { flex:none; display:grid; place-items:center; width:32px; height:32px; color:var(--leaf); }
+.home-tile img { width:32px; height:32px; }
+.home-tile>span:last-child { display:grid; gap:1px; min-width:0; }
+.home-tile b { font-size:16px; color:var(--text); }
+.home-tile small { font-size:14px; line-height:1.4; color:var(--dim); overflow-wrap:anywhere; }
+.home-tile.near { border-color:#e3a87f; background:#fff6ee; }
+.home-tile.near small { color:#a9470d; font-weight:650; }
+.home>.home-tiles,.home-tiles+.panel { margin-top:14px; }
 .next-row>small { flex:none; max-width:44%; display:flex; align-items:center; gap:4px; font-size:14px; color:var(--dim); overflow-wrap:anywhere; }
 .day-done { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px 18px; padding-top:14px; padding-bottom:14px; background:#f1f8ee; border-color:#d3e4cf; }
 .day-done b { display:flex; align-items:center; gap:9px; font-size:17px; color:#24603d; }
@@ -1271,7 +1321,6 @@ dialog.fresh .sheet-title h2 { color:var(--leaf); gap:7px; }
 .drug-sums b { font-size:20px; } .drug-sums .over { color:#8d2f16; }
 .drug-mix { display:grid; gap:10px; } .drug-mix .chips { gap:6px; } .drug-mix .chips button { min-width:0; padding:0 11px; }
 .medic-do { display:grid; gap:9px; } .medic-do button { width:100%; }
-.medic-panel img { width:38px; height:38px; }
 .supply-top { display:flex; align-items:center; justify-content:space-between; gap:8px; } .supply-top h3 { margin:0; }
 #supply-medic { justify-self:start; }
 [data-medic-field] { scroll-margin-bottom:104px; }

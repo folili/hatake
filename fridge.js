@@ -57,12 +57,18 @@ const fridgeAge=s=>{const n=daysFrom(s.since,today());return `${md(s.since)}に�
 
 const checkedText=s=>s.checked===today()?'今日、点検しました':`前の点検は${relative(s.checked)}`;
 
-// ---- ホームと「収穫・出荷」に出す札
-function fridgePanel(always=false) {
-  const s=fridgeState(), month=+today().slice(5,7);
+// ---- ホームの小さい札
+function fridgeTile() {
+  const s=fridgeState(), month=+today().slice(5,7), some=s.left.length||s.short.length;
+  // とり入れの前（5〜9月）で空のときは、出さない。
+  if(!some&&(!activeCrops.includes(fridgeCrop)||month>4&&month<10))return '';
+  return homeTile('冷蔵庫',s.left.length?s.left.map(x=>`<span class="nowrap">${stockAmounts([x])}</span>`).join(' '):some?'数え直しが要ります':s.list.length?'空です':'数を入れる',icon('snow',26),`data-fridge="${some||s.list.length?'':'貯蔵'}"`,s.short.length?'fridge near':'fridge');
+}
+// ---- 「収穫・出荷」に出す札
+function fridgePanel() {
+  const s=fridgeState();
   if(!s.left.length&&!s.short.length) {
-    // とり入れの前（5〜9月）で空のときは、ホームに出さない。
-    if(!activeCrops.includes(fridgeCrop)||!always&&month>4&&month<10)return '';
+    if(!activeCrops.includes(fridgeCrop))return '';
     return `<section class="panel machine-panel fridge-panel map-empty"><span>${icon('snow',22)}${s.list.length?'冷蔵庫のキウイは、もう空です':'冷蔵庫のキウイも記録できます'}</span>
       <button class="outline" data-fridge="${s.list.length?'':'貯蔵'}">${s.list.length?'見る':'数を入れる'}</button></section>`;
   }

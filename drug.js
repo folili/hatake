@@ -345,4 +345,4 @@ document.addEventListener('click',e=>{
   openMedic({crop:p?signCrop(p):'',field:p?.name||'',kind:b.dataset.medic});
 });
 // ホームの入口。
-const medicPanel=()=>`<section class="panel map-empty medic-panel"><span><img src="assets/spots.svg" alt="">葉や実の様子から、登録のある薬を調べる</span><button type="button" class="outline" data-medic="">薬を調べる</button></section>`;
+const medicTile=()=>homeTile('薬を調べる','症状から','<img src="assets/spots.svg" alt="">','data-medic=""','medic');

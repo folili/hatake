@@ -504,7 +504,7 @@ function movePlan(row,date,message) {
 const runDays=[1,2,3,4,5,7], runMost=60;
 const runDates=(start,n)=>Array.from({length:n},(_,i)=>addDays(start,i));
 const runLength=(start,end)=>Math.max(1,Math.min(runMost,end?daysFrom(start,end)+1:1));
-const planOn=(r,date,set='')=>({id:identifier(),crop:r.crop,field:r.field,date,work:r.work,done:false,qty:'',unit:r.unit,note:'',updated:Date.now(),...(set?{set}:{})});
+const planOn=(r,date,set='')=>({id:identifier(),crop:r.crop,field:r.field,date,work:r.work,done:false,qty:'',unit:r.unit,note:'',updated:Date.now(),...timeOf(r),...(set?{set}:{})});
 // その予定から毎日続いている、同じ予定（その日の分を先頭に含む）。
 function runOf(row) {
   const list=[row];
@@ -639,6 +639,8 @@ function recordSheet(row,{fresh=false,undo=new Map(),from=null,twice=false}={}) 
   const stockPart=`<div id="record-stock">${fridgeLine(row)}</div>`, qtyPart=kind?`<div class="record-part"><label for="record-qty">${kind}した量</label><div class="quantity"><input id="record-qty" name="qty" type="text" inputmode="decimal" value="${esc(row.qty)}" maxlength="12" placeholder="例　${row.crop===fridgeCrop?'20':'20.5'}" autocomplete="off">
         <select name="unit" aria-label="数量の単位">${opts(units,row.qty?row.unit:usualUnit(row.crop,row.work))}</select></div>
         ${amounts.length?`<div class="chips" role="group" aria-label="前と同じ量">${amounts.map((r,i)=>`<button type="button" data-same="${i}">${amount(r)}</button>`).join('')}</div>`:''}</div>`:'', intoFridge=keepsHarvest(row);
+  const finish=`<button type="button" class="primary tall" id="record-done">${icon('check',24)}終わった</button>
+        ${row.date>t?`<button type="button" class="outline tall" id="record-today">今日やる</button>`:`<button type="button" class="outline tall" id="record-tomorrow">明日にする</button>`}`;
   sheet(`${fresh?icon('check',25)+(done?'記録しました':'予定に入れました'):done?'作業の記録':'予定'}${isDemo()?'<small>お試し</small>':''}`,`<form id="record" data-id="${id}">
     <div class="sheet-body options">
       <div class="record-head">${workPic(row.work,row.crop)}<div><b id="record-name"></b><p>${relative(row.date)===shortDate(row.date)?'':relative(row.date)+'　'}${md(row.date)}（${dayName(row.date)}）${where?`<span>${where}</span>`:''}</p></div></div>
@@ -648,12 +650,10 @@ function recordSheet(row,{fresh=false,undo=new Map(),from=null,twice=false}={}) 
       <div class="record-links"><button type="button" class="outline" id="record-edit">${icon('pen',17)}内容を直す</button>${fresh?`<button type="button" class="outline" id="record-undo">${icon('history',17)}取り消す</button>`:
         `${goesOn?`<button type="button" class="outline" id="record-back">${icon('history',17)}予定に戻す</button>`:''}<button type="button" class="outline remove" data-remove="${id}">${icon('trash',17)}削除</button>`}</div>
       ${fresh&&done?grownNote(row):''}
-      ${done?'':'<div id="record-run" class="record-part run-part"></div>'}
+      ${done?'':`<div id="record-time" class="record-part time-part"></div>${fresh?'':finish}<div id="record-run" class="record-part run-part"></div>`}
       ${intoFridge?qtyPart+stockPart:''}
       <div id="record-set" class="record-part"></div>
       ${intoFridge?'':stockPart}
-      ${done||fresh?'':`<button type="button" class="primary tall" id="record-done">${icon('check',24)}終わった</button>
-        ${row.date>t?`<button type="button" class="outline tall" id="record-today">今日やる</button>`:`<button type="button" class="outline tall" id="record-tomorrow">明日にする</button>`}`}
       ${intoFridge?'':qtyPart}
       ${what?`<div class="record-part">${row.work==='薬剤散布'?`<div class="supply-top"><h3>${what}</h3><button type="button" class="link" id="record-medic">${icon('search',18)}症状から選ぶ</button></div>`:`<h3>${what}</h3>`}<div class="chips" role="group" aria-label="前に${what}">${supplies.map((s,i)=>`<button type="button" data-supply-pick="${i}" aria-pressed="false">${esc(supplyText(s))}</button>`).join('')}
 </div>
@@ -675,7 +675,7 @@ function recordSheet(row,{fresh=false,undo=new Map(),from=null,twice=false}={}) 
     if(!r)return;
     $('#record-name').innerHTML=`${cropLabel(r.crop)}の${workLabels(mates(r))}`;
     $('#record-set').innerHTML=setPart(r,view);
-    if(!done)$('#record-run').innerHTML=runPart(r,fresh);
+    if(!done){$('#record-run').innerHTML=runPart(r,fresh);$('#record-time').innerHTML=timePart(r)}
     if(ahead)$('#record-next').innerHTML=nextPart(r,view);
     if(at>=0&&!form.contains(document.activeElement))form.querySelectorAll('button')[at]?.focus({preventScroll:true});
   };
@@ -686,6 +686,7 @@ function recordSheet(row,{fresh=false,undo=new Map(),from=null,twice=false}={}) 
   const touched=()=>{if(openRecord?.form!==form)return;openRecord.dirty=true;clearTimeout(openRecord.timer);openRecord.timer=setTimeout(()=>saveRecord(false),500)};
   const typed=['qty','note','supply','rate','used'];
   form.addEventListener('input',e=>{if(typed.includes(e.target.name))touched()});
+  const pickTime=change=>{const r=now();if(r&&!photosWaiting(form)&&setTime(r,change,undo)){render();draw()}};
   const setDays=n=>{
     const r=now(), first=done?restOf(r)[0]:r;
     if(!first||photosWaiting(form))return;
@@ -698,6 +699,7 @@ function recordSheet(row,{fresh=false,undo=new Map(),from=null,twice=false}={}) 
   form.addEventListener('change',e=>{
     const {name,value}=e.target;
     if(name==='run-end'){const r=now(), first=done?restOf(r)[0]:r;if(first&&value)setDays(runLength(dueDay(first),value));return}
+    if(name==='plan-at'){const [h,m]=value.split(':').map(Number);if(value)pickTime({at:h*60+m});return}
     if(![...typed,'unit'].includes(name))return;
     if(name==='supply'&&!f.rate.value&&!f.used.value){
       const last=usedBefore(row.crop,row.work,f.supply.value,id)[0]?.supply;
@@ -721,10 +723,12 @@ function recordSheet(row,{fresh=false,undo=new Map(),from=null,twice=false}={}) 
   };
   if(what)mark();
   form.addEventListener('click',e=>{
-    if(e.target.name==='run-end'){try{e.target.showPicker()}catch{}return}
+    if(['run-end','plan-at'].includes(e.target.name)){try{e.target.showPicker()}catch{}return}
     const d=e.target.closest('button')?.dataset;
     if(!d||!now())return;
     if(d.run!==undefined)return setDays(+d.run);
+    if(d.start!==undefined)return pickTime({at:+d.start});
+    if(d.long)return pickTime({len:+d.long});
     if('withMore' in d){view.more=true;return draw()}
     if(d.next||d.with){
       if(d.next)changeNext(now(),d.next,view,undo);else toggleMate(now(),d.with,view,undo);
@@ -768,7 +772,7 @@ function recordSheet(row,{fresh=false,undo=new Map(),from=null,twice=false}={}) 
     if(r.stock)return r.stock.dir==='check'?fridgeCheck():fridgeForm(r.work);
     const list=mates(r), set=list.length>1?identifier():'', undo=new Map();
     let next=entries, first=null;
-    for(const {photos,set:_,stored,...m} of list){
+    for(const {photos,set:_,stored,at,len,slot,...m} of list){
       const again={...m,id:identifier(),date:t,qty:'',note:'',updated:Date.now(),...(set?{set}:{})}, plan=planFor(again)||null, made=closing(plan,again);
       next=plan?next.map(x=>x.id===plan.id?made:x):[...next,made];
       undo.set(made.id,plan);
