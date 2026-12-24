@@ -623,15 +623,17 @@ const taskRow=list=>{
       <span class="location">${r.date<today()&&!r.done?`<small>${stale(r)?r.rough&&daysFrom(r.date,today())>30?'しなかった作業':'あとの日にまとめ':page==='calendar'&&selected===r.date?'今日に繰越中':shortDate(r.date)+'から繰越'}</small>`:''}${pickedTime(list)?`<span class="when">${pickedTime(list)}</span>`:''}${whereText(list)}</span>${icon('right',18)}
     </button></div>`;
 };
+const dayTitle=date=>`${md(date)}（${dayName(date)}）`, logThatDay=`<button class="link center" data-action="day-log">${icon('plus',18)}この日の作業を記録</button>`;
 function taskList(date) {
+  if(date>=today())return dayPage(date);
   // 過ぎた日には、まだ終わっていない予定も残す。
   const rows=entries.filter(r=>dueDay(r)===date||r.date===date);
   return `<section class="panel tasks">
-    <div class="panel-top"><h2>${icon('list',24)}${md(date)}（${dayName(date)}）</h2>
+    <div class="panel-top"><h2>${icon('list',24)}${dayTitle(date)}</h2>
       <button type="button" class="outline" data-action="plan">${icon('plus',18)}予定を追加</button></div>
     ${bundles(rows).map(taskRow).join('')}
     ${rows.length?'':empty('この日の作業はありません','「予定を追加」で作業を入れられます。')}
-    ${date<=today()?`<button class="link center" data-action="day-log">${icon('plus',18)}この日の作業を記録</button>`:''}
+    ${logThatDay}
   </section>`;
 }
 // 予定が全部終わった日は、次に開いたときに地図と予定をたたむ。
@@ -885,9 +887,9 @@ function sheet(title,body,kind='') {
   if(!dialog.open) dialog.showModal();
   dialog.scrollTop=0;
 }
-function compose({row,draft,field,days=1,restored=false,done=true,date=today(),crop=activeCrops.includes(filter.crop)?filter.crop:filter.crop==='garden'&&lastGarden()||activeCrops[0]}={}) {
+function compose({row,draft,field,at,len,restored=false,done=true,date=today(),crop=activeCrops.includes(filter.crop)?filter.crop:filter.crop==='garden'&&lastGarden()||activeCrops[0]}={}) {
   if(!row&&!draft&&!crop)return manageCrops(()=>compose({date,done}));
-  const r=draft||row||{crop,date,done,work:'',field:field??usualField(crop),qty:'',unit:'kg',note:''};
+  const r=draft||row||{crop,date,done,work:'',field:field??usualField(crop),qty:'',unit:'kg',note:'',...timeOf({at,len})};
   const key=r.crop, supply=r.supply||{name:'',rate:'',amount:''}, group=row?mates(row).filter(x=>x.id!==row.id):[];
   sheet(`${row?'内容を編集':r.done?'作業を記録':'予定を追加'}${isDemo()?'<small>お試し</small>':''}`,
   `<form id="editor" data-id="${row?.id||''}">
@@ -1042,13 +1044,12 @@ function compose({row,draft,field,days=1,restored=false,done=true,date=today(),c
       }
     }
     const typedRow={id:row?.id||identifier(),crop:f.crop.value,field:f.field.value.trim(),date:f.date.value,work,
-      done:f.status.value==='done',qty,unit:f.unit.value,note:f.note.value.trim(),updated:Date.now(),...(used?{supply:used}:{}),...checkPhotos(photosOf(form)),...(row&&!row.done?timeOf(row):{})};
+      done:f.status.value==='done',qty,unit:f.unit.value,note:f.note.value.trim(),updated:Date.now(),...(used?{supply:used}:{}),...checkPhotos(photosOf(form)),...((row?row.done:f.status.value==='done')?{}:timeOf(row||r))};
     const plan=row?undefined:planFor(typedRow), next=closing(plan,typedRow), old=row||plan;
     if(row?.set&&!next.set)next.set=row.set;
     let rows=old?entries.map(x=>x.id===old.id?next:x):[...entries,next];
     // 一緒にした作業は、日付と済みをそろえて動かす。
     if(group.length)rows=rows.map(x=>group.some(g=>g.id===x.id)?{...x,crop:next.crop,date:next.date,done:next.done,field:x.field&&x.field===row.field?next.field:x.field}:x);
-    if(!old&&!next.done)rows.push(...runDates(next.date,days).slice(1).filter(d=>!entries.some(x=>samePlan(x,next)&&x.date===d)).map(d=>planOn(next,d)));
     if(!save(rows))return;
     if(next.done)[plan,...(row&&!row.done?[row,...group]:[])].forEach(finished);
     if(page==='calendar') selected=next.date;
@@ -1060,7 +1061,7 @@ function compose({row,draft,field,days=1,restored=false,done=true,date=today(),c
     }
     editorGuard=null;
     dialog.close();render();
-    notice(`${md(next.date)}${!old&&!next.done&&days>1?`から${days}日分`:''}の${next.done?'作業を記録':'予定を保存'}しました${plan?'。予定も終わりにしました':''}`);
+    notice(`${md(next.date)}の${next.done?'作業を記録':'予定を保存'}しました${plan?'。予定も終わりにしました':''}`);
   });
 }
 
@@ -1219,6 +1220,7 @@ document.addEventListener('click',e=>{
   switch(d.action){
     case 'add': quickSheet(page==='calendar'?{date:selected}:page==='journal'&&filter.field?{field:filter.field}:{}); break;
     case 'plan': quickSheet({done:false,date:page==='calendar'&&selected>today()?selected:today()});break;
+    case 'plan-here': quickSheet({done:false,...openSlot});break;
     case 'plan-tomorrow': quickSheet({done:false,date:addDays(today(),1)});break;
     case 'hidden-plans': navigate('calendar');break;
     case 'unfold': foldDay=false;render();break;

@@ -737,6 +737,10 @@ a.setting { display:flex; align-items:center; color:inherit; text-decoration:non
 .day-hours .hour span { position:absolute; right:calc(100% + 6px); top:-10px; font:600 13px/20px inherit; font-size:13px; line-height:20px; font-weight:600; font-style:normal; white-space:nowrap; color:var(--dim); }
 .slots { position:absolute; inset:0 0 0 42px; }
 .lunch { position:absolute; left:0; right:0; display:flex; align-items:center; padding-left:13px; border-radius:8px; font-size:13px; line-height:1; color:#6d7a70; background:repeating-linear-gradient(135deg,#f0f3ed 0 6px,#f8faf6 6px 12px); }
+.slots { cursor:pointer; }
+.ghost { position:absolute; z-index:1; display:flex; align-items:center; justify-content:center; gap:7px; min-height:29px; padding:0 6px; border:2px dashed #2a764f; border-radius:10px; background:#eef7edf2; color:var(--leaf); font-size:16px; font-weight:700; line-height:1.1; white-space:nowrap; }
+.ghost:after { content:''; position:absolute; inset:-9px 0; }
+.slot,.any-row { scroll-margin:96px 0 104px; }
 .tasks .slot { position:absolute; min-height:0; overflow:hidden; border:1px solid #2b48291c; border-left:5px solid var(--fg); border-radius:10px; background:var(--tag); }
 .tasks .slot .check { width:42px; margin:0; }
 .tasks .slot .check span { background:#fff; }
@@ -754,6 +758,28 @@ a.setting { display:flex; align-items:center; color:inherit; text-decoration:non
 .when { white-space:nowrap; }
 .now-line { position:absolute; z-index:1; left:37px; right:0; height:2px; margin-top:-1px; background:#d2452d80; pointer-events:none; }
 .now-line:before { content:''; position:absolute; left:-4px; top:-4px; width:10px; height:10px; border-radius:50%; background:#d2452d; }
+.when-line { display:flex; align-items:center; gap:11px; width:100%; min-height:56px; padding:6px 13px; border:1px solid #cfdccf; border-radius:14px; background:#f5f9f3; font-size:17px; text-align:left; }
+.when-line svg { flex:none; color:var(--leaf); }
+.when-line b { flex:1; min-width:0; color:var(--text); }
+.when-line b>* { display:inline-block; }
+.when-line small { margin-right:8px; font-size:16px; font-weight:600; color:#4d5d52; }
+.when-line i { flex:none; font-size:15px; font-style:normal; font-weight:650; color:var(--leaf); }
+.plan-when .time-part { padding:14px 2px 4px; }
+.plan-when .chips+h3 { margin-top:16px; }
+.more-works { width:100%; min-height:52px; border:1px dashed #9db8a5; border-radius:14px; background:#fff; color:var(--leaf); font-size:16px; font-weight:650; }
+.plan-lines { border-top:1px solid #e3e8df; }
+.plan-line { display:flex; align-items:center; gap:12px; width:100%; min-height:58px; padding:6px 2px; border-bottom:1px solid #e3e8df; font-size:16px; text-align:left; }
+.plan-line svg { flex:none; color:var(--leaf); }
+.plan-line span { flex:none; width:106px; font-weight:600; color:#4d5d52; }
+.plan-line b { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:17px; color:var(--text); }
+.plan-line b.none { font-weight:500; color:#6d7a70; }
+.plan-line svg:last-child { color:#89958b; transition:transform .15s; }
+.plan-line[aria-expanded=true] { border-bottom-color:transparent; }
+.plan-line[aria-expanded=true] svg:last-child { transform:rotate(90deg); }
+.plan-pick { padding:2px 2px 16px; border-bottom:1px solid #e3e8df; scroll-margin:70px 0 90px; }
+.plan-pick #record-run>h3,.plan-pick #record-set>h3 { display:none; }
+.plan-pick .record-part .chips { margin:0; }
+.plan-pick textarea { margin-top:0; }
 .record-part.time-part .chips { margin:0; }
 .record-part.time-part .chips+h3 { margin-top:16px; }
 /* たまに見る物の、小さい札 */
@@ -1094,6 +1120,8 @@ button.walk-map { padding:0; pointer-events:auto; width:112px; height:112px; bor
 @media (hover:hover) { .work-tiles button:hover,.chips button:hover { border-color:#7fb08a; } }
 /* 続けて2回押しても、次の画面のボタンまで押さないよう、出てすぐは受け付けない。 */
 dialog.fresh #record { animation:settle .4s; }
+.calm:after,.calm #walk:after { content:''; position:fixed; z-index:99; inset:0; visibility:hidden; animation:calm .4s; }
+@keyframes calm { from,to { visibility:visible; } }
 @keyframes settle { from,to { pointer-events:none; } }
 dialog.fresh .sheet-title h2 { color:var(--leaf); gap:7px; }
 .record-head { display:flex; align-items:center; gap:14px; }

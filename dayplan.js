@@ -14,6 +14,9 @@ const clock=n=>`${Math.floor(n/60)}時${n%60===30?'半':n%60?n%60+'分':''}`;
 const spanText=(at,len)=>`${clock(at)}〜${clock(Math.min(1440,at+len))}`;
 // 自分で時刻を選んだ予定だけ、一覧の行にも時刻を出す。
 const pickedTime=list=>{const r=list.find(r=>r.at!==undefined);return r&&!r.done&&r.at>=0?spanText(r.at,r.len||usualLong[0]):''};
+// 昼を空けて、start から後の最初の空いた所を探す。無ければ -1。
+const isFree=(busy,a,b)=>a<noon[1]&&b>noon[0]?false:!busy.some(([x,y])=>a<y&&b>x);
+const gapFor=(busy,start,len)=>[start,noon[1],...busy.map(x=>x[1])].filter(a=>a>=start&&a+len<=1440&&isFree(busy,a,a+len)).sort((a,b)=>a-b)[0]??-1;
 const slotOn=(r,date)=>r.slot?.[0]===date?r.slot.slice(1):null;
 
 // その日の予定を、始まりと長さを付けて返す。時刻を選んでいない予定は、昼を空けて from から順に並べる。
@@ -28,17 +31,22 @@ function dayPlan(date,rows=entries,from=dayTop) {
     if(kept)return {list,at:kept[0],len:kept[1]};
     return anytimeWorks.has(r.work)&&list.every(x=>anytimeWorks.has(x.work))?{list,at:-1,len:0}:{list,at:null};
   });
-  const free=(busy,a,b)=>a<noon[1]&&b>noon[0]?false:!busy.some(([x,y])=>a<y&&b>x);
-  const gap=(busy,start,len)=>[start,noon[1],...busy.map(x=>x[1])].filter(a=>a>=start&&a+len<=1440&&free(busy,a,a+len)).sort((a,b)=>a-b)[0]??-1;
   const busy=list.filter(p=>p.fixed&&p.at>=0).map(p=>[p.at,p.at+p.len]);
   // 前に並べた場所に、自分で選んだ予定が来たら、あとの空いた所へずらす。
-  for(const p of list.filter(p=>!p.fixed&&p.at!==null&&p.at>=0).sort((a,b)=>a.at-b.at)){p.at=gap(busy,p.at,p.len);if(p.at>=0)busy.push([p.at,p.at+p.len])}
+  for(const p of list.filter(p=>!p.fixed&&p.at!==null&&p.at>=0).sort((a,b)=>a.at-b.at)){p.at=gapFor(busy,p.at,p.len);if(p.at>=0)busy.push([p.at,p.at+p.len])}
   const rest=list.filter(p=>p.at===null);
   for(const len of usualLong){
-    const taken=[...busy], starts=rest.map(()=>{const a=gap(taken,from,len);if(a>=0)taken.push([a,a+len]);return a});
+    const taken=[...busy], starts=rest.map(()=>{const a=gapFor(taken,from,len);if(a>=0)taken.push([a,a+len]);return a});
     if(len===usualLong.at(-1)||starts.every(a=>a>=0&&a+len<=dayEnd)){rest.forEach((p,i)=>{p.at=starts[i];p.len=len});break}
   }
   return list.sort((a,b)=>a.at-b.at);
+}
+const laterToday=()=>Math.max(dayTop,Math.ceil(minutesNow()/30)*30);
+// 「予定を追加」で最初に入れておく時間。その日の次に空いている所（今日なら、いまより後）。
+function nextFree(date) {
+  const from=date===today()?laterToday():dayTop, busy=dayPlan(date).filter(p=>p.at>=0).map(p=>[p.at,p.at+p.len]);
+  const len=usualLong.find(n=>{const a=gapFor(busy,from,n);return a>=0&&a+n<=dayEnd})||usualLong.at(-1), at=gapFor(busy,from,len);
+  return {at,len:at<0?0:len};
 }
 // 保存する前に、今日の予定の場所を覚える。朝8時を過ぎてから足した予定は、いまより後の空いた所に置く。
 function settled(rows) {
@@ -54,7 +62,7 @@ function settled(rows) {
     return r;
   });
   if(!added.size)return next;
-  const made=new Map(dayPlan(t,next,Math.max(dayTop,Math.ceil(now/30)*30)).flatMap(p=>p.list.map(r=>[r.id,[t,p.at,p.len]])));
+  const made=new Map(dayPlan(t,next,laterToday()).flatMap(p=>p.list.map(r=>[r.id,[t,p.at,p.len]])));
   return next.map(r=>added.has(r.id)&&made.has(r.id)?{...r,slot:made.get(r.id)}:r);
 }
 
@@ -85,11 +93,11 @@ function planRow(p,style='') {
       ${Object.values(sub).some(Boolean)?`<span class="slot-sub">${sub.time?`<time>${sub.time}</time>`:''}${sub.where?`<span>${esc(sub.where)}</span>`:''}${sub.qty?`<span>${esc(sub.qty)}</span>`:''}${sub.late?`<em>${sub.late}</em>`:''}</span>`:''}</button></div>`;
 }
 // 空いたまま過ぎた時間は、開いたときの2時間前より上を出さない。開いている間は目盛りを動かさない。
-let nowAt=null, openedHour=0;
-function hoursPart(timed) {
-  if(!timed.length){nowAt=null;return ''}
+let nowAt=null, openedHour=0, grid=null, openSlot=null;
+function hoursPart(timed,date=today()) {
+  const now=date===today();
   columns(timed);
-  const first=Math.floor(timed[0].at/60), from=first<6?first:Math.max(6,Math.min(first,openedHour)-2), to=Math.max(18,...timed.map(p=>Math.ceil(Math.min(1440,p.at+p.len)/60))), tall=Array(to-from).fill(31);
+  const first=timed.length?Math.floor(timed[0].at/60):18, from=first<6?first:now?Math.max(6,Math.min(first,openedHour)-2):6, to=Math.max(18,...timed.map(p=>Math.ceil(Math.min(1440,p.at+p.len)/60))), tall=Array(to-from).fill(31);
   // 短い予定や名前の長い予定がある時間だけ、押せる高さまで広げる。
   for(const p of timed){
     const letters=[10,4,2][Math.min(p.cols,3)-1], sub=planSub(p), lines=(text,n)=>Math.max(1,Math.ceil(wide(text)/n));
@@ -99,12 +107,34 @@ function hoursPart(timed) {
   const tops=[0];
   tall.forEach(n=>tops.push(tops.at(-1)+n));
   const y=n=>{const h=Math.min(to-from-1,Math.floor(n/60)-from);return Math.round((tops[h]+(n/60-from-h)*tall[h])*10)/10};
-  nowAt=()=>{const n=minutesNow();return n>=from*60&&n<=to*60?y(n):null};
+  nowAt=()=>{const n=now?minutesNow():-1;return n>=from*60&&n<=to*60?y(n):null};
   const lunch=!timed.some(p=>p.at<noon[1]&&p.at+p.len>noon[0]), box=(a,b)=>`top:${y(a)+1}px;height:${Math.round((y(b)-y(a)-2)*10)/10}px`;
+  grid={date,timed,from,to,tops,tall,box};
   return `<div class="day-hours" style="height:${tops.at(-1)}px">${tops.map((n,i)=>`<i class="hour" aria-hidden="true" style="top:${Math.round(n*10)/10}px"><span>${from+i}時</span></i>`).join('')}
     <div class="slots">${lunch?`<div class="lunch" style="${box(...noon)}">お昼</div>`:''}${timed.map(p=>planRow(p,`${box(p.at,Math.min(1440,p.at+p.len))};left:${100*p.col/p.cols}%;width:${100/p.cols}%`)).join('')}</div>
     <div class="now-line" aria-hidden="true"${nowAt()===null?' hidden':` style="top:${nowAt()}px"`}></div></div>`;
 }
+// 空いている所を押したときの、始まりと長さ。前の予定の終わりから次の予定の始まりまでに収める。予定の上なら null。
+function openAt(fx,py) {
+  const {timed,from,to,tops,tall}=grid, h=Math.min(to-from-1,Math.max(0,tops.findLastIndex(n=>n<=py))), hour=(from+h)*60, m=hour+60*(py-tops[h])/tall[h];
+  // 横に並んだ予定の空いた列なら、その列だけを見る。
+  const cols=timed.find(p=>p.at<=m&&p.at+p.len>m)?.cols||1, col=Math.min(cols-1,Math.floor(fx*cols)), near=timed.filter(p=>cols===1||p.cols!==cols||p.col===col);
+  if(near.some(p=>p.at<=m&&p.at+p.len>m))return null;
+  const at=Math.max(hour,...near.map(p=>p.at+p.len).filter(n=>n<=m)), next=Math.min(to*60,...near.map(p=>p.at).filter(n=>n>m));
+  return {at,len:Math.max(30,Math.min(usualLong[0],next-at)),col,cols};
+}
+// 1回目は印を出すだけ。印を押したら、その時間で作業を選ぶ画面を開く（app.js の plan-here）。
+document.addEventListener('click',e=>{
+  const box=e.target.closest('.slots');
+  if(!box||!grid||e.target.closest('.slot,.ghost'))return;
+  const b=box.getBoundingClientRect(), p=openAt((e.clientX-b.left)/b.width,e.clientY-b.top);
+  box.querySelector('.ghost')?.remove();
+  if(!p)return;
+  openSlot={date:grid.date,at:p.at,len:p.len};
+  box.insertAdjacentHTML('beforeend',`<button type="button" class="ghost" data-action="plan-here" style="${grid.box(p.at,p.at+p.len)};left:${100*p.col/p.cols}%;width:${100/p.cols}%">${icon('plus',19)}<span>${clock(p.at)}${p.cols>1?'':'に予定を入れる'}</span></button>`);
+});
+const tapHint='<p class="none">時間を押すと、予定を入れられます。</p>';
+const anyPart=any=>any.length?`<div class="anytime"><span>いつでも</span><div>${any.map(p=>planRow(p)).join('')}</div></div>`:'';
 function moveNow() {
   const line=$('.now-line'), at=line&&nowAt?nowAt():null;
   if(!line)return;
@@ -117,26 +147,46 @@ function dayPanel() {
   const t=today(), plan=dayPlan(t), dues=datedDues(t), timed=plan.filter(p=>p.at>=0);
   // 時間を決めない作業は、終わったら次に開いたときに片づける。目盛りの上の作業は、終わっても同じ場所に残す。
   const any=plan.filter(p=>p.at<0&&(!p.list[0].done||p.list.some(r=>justDone.has(r.id))));
+  // 夕方を過ぎて何も無ければ、過ぎた時間の目盛りは出さない。
+  const late=!timed.length&&openedHour>=17, none=!any.length&&!timed.length&&!dues.length;
+  if(late)nowAt=grid=null;
   const hidden=bundles(entries.filter(r=>!r.done&&dueDay(r)===t&&!activeCrops.includes(r.crop)));
   return `<section class="panel tasks day-plan">
     <div class="panel-top"><h2>${icon('list',24)}今日の予定</h2>
       <button type="button" class="outline" data-action="plan">${icon('plus',18)}予定を追加</button></div>
-    ${any.length?`<div class="anytime"><span>いつでも</span><div>${any.map(p=>planRow(p)).join('')}</div></div>`:''}${dues.map(x=>dueRow(x)).join('')}
-    ${hoursPart(timed)}
-    ${any.length||timed.length||dues.length?'':`<p class="none">${homeTasks(t).some(r=>r.done)?'残っている予定はありません。':'今日の予定はまだありません。'}</p>`}
+    ${anyPart(any)}${dues.map(x=>dueRow(x)).join('')}
+    ${!none?'':homeTasks(t).some(r=>r.done)?'<p class="none">残っている予定はありません。</p>':late?'<p class="none">今日の予定はまだありません。</p>':tapHint}
+    ${late?'':hoursPart(timed)}
     ${hidden.length?`<button type="button" class="link center" data-action="hidden-plans">表示していない作物の予定が${hidden.length}件あります${icon('right',17)}</button>`:''}
   </section>`;
 }
 
-// ---- 予定を開いた紙の「何時から」「どのくらい」
+// カレンダーで選んだ、今日から先の日。予定に入れずに書いた記録や、しなかった予定は、目盛りの下に並べる。
+function dayPage(date) {
+  const plan=dayPlan(date), timed=plan.filter(p=>p.at>=0), shown=new Set(plan.flatMap(p=>p.list.map(r=>r.id)));
+  const rest=entries.filter(r=>!shown.has(r.id)&&(dueDay(r)===date||r.date===date));
+  return `<section class="panel tasks">
+    <div class="panel-top"><h2>${icon('list',24)}${dayTitle(date)}</h2>
+      <button type="button" class="outline" data-action="plan">${icon('plus',18)}予定を追加</button></div>
+    <div class="day-plan">${anyPart(plan.filter(p=>p.at<0))}${plan.length||rest.length?'':tapHint}${hoursPart(timed,date)}</div>
+    ${bundles(rest).map(taskRow).join('')}
+    ${date===today()?logThatDay:''}
+  </section>`;
+}
+// 足した予定が画面の外なら、見える所まで動かす。
+const showPlan=id=>main.querySelector(`.tasks [data-edit="${id}"]`)?.closest('.task-row').scrollIntoView({block:'nearest'});
+
+// ---- 予定を入れる画面と、予定を開いた紙の「何時から」「どのくらい」
 const placeOf=row=>dayPlan(dueDay(row)).find(p=>p.list.some(r=>r.id===row.id));
 function timePart(row) {
   const p=row.done||row.stock||stale(row)?null:placeOf(row);
-  if(!p)return '';
-  const other=p.at>=0&&!startChoices.some(([n])=>n===p.at), two=n=>String(n).padStart(2,'0');
-  return `<h3>何時から</h3><div class="chips" role="group" aria-label="何時から">${[[-1,'いつでも'],...startChoices].map(([n,name])=>`<button type="button" data-start="${n}" aria-pressed="${n===p.at}">${name}</button>`).join('')}
-      <label class="chip-date${other?' on':''}"><span>${other?clock(p.at):'ほかの時刻'}</span><input type="time" name="plan-at" aria-label="ほかの時刻" value="${p.at<0?'':two(Math.floor(p.at/60))+':'+two(p.at%60)}"></label></div>
-    ${p.at<0?'':`<h3>どのくらい</h3><div class="chips" role="group" aria-label="どのくらい">${longChoices.map(([n,name])=>`<button type="button" data-long="${n}" aria-pressed="${n===p.len}">${name}</button>`).join('')}</div>`}`;
+  return p?timeChips(p.at,p.len):'';
+}
+function timeChips(from,len) {
+  const other=from>=0&&!startChoices.some(([n])=>n===from), two=n=>String(n).padStart(2,'0');
+  return `<h3>何時から</h3><div class="chips" role="group" aria-label="何時から">${[[-1,'いつでも'],...startChoices].map(([n,name])=>`<button type="button" data-start="${n}" aria-pressed="${n===from}">${name}</button>`).join('')}
+      <label class="chip-date${other?' on':''}"><span>${other?clock(from):'ほかの時刻'}</span><input type="time" name="plan-at" aria-label="ほかの時刻" value="${from<0?'':two(Math.floor(from/60))+':'+two(from%60)}"></label></div>
+    ${from<0?'':`<h3>どのくらい</h3><div class="chips" role="group" aria-label="どのくらい">${longChoices.map(([n,name])=>`<button type="button" data-long="${n}" aria-pressed="${n===len}">${name}</button>`).join('')}</div>`}`;
 }
 // 何日も続く予定なら、続く日の全部を同じ時刻にする。長さを選んだら、見えている始まりも決まったことにする。
 function setTime(row,change,undo) {

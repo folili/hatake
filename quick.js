@@ -290,14 +290,15 @@ function stateLine(q,state) {
 }
 
 // ---- 押すだけの画面
-function quickStart({done=true,date=today(),crop='',field,place=null}={}) {
+// at・len＝予定の始まりと長さ。手帳の空いた時間を押して開いたときだけ入ってくる。
+function quickStart({done=true,date=today(),crop='',field,place=null,at,len}={}) {
   const spot=place||fieldPlace(field);
   if(!activeCrops.includes(crop)){
     const here=spot&&(placeFixed(spot)||placeCrop(spot)||(spot.use==='garden'?lastGarden():''));
     // 畑で決まらなければ、見ている日誌の作物、いちばん新しい記録の作物の順に選んでおく。
     crop=[here,filter.crop==='garden'?lastGarden():filter.crop,logs().find(r=>activeCrops.includes(r.crop))?.crop].find(k=>activeCrops.includes(k))||activeCrops[0];
   }
-  return {done:done&&date<=today(),date,crop,field:place?.name??field??usualField(crop),place:place?.name||'',days:1,more:false,others:false};
+  return {done:done&&date<=today(),date,crop,field:place?.name??field??usualField(crop),place:place?.name||'',both:done,at,len,picked:at!==undefined,more:false,others:false};
 }
 function quickFields(q) {
   const same=(a,b)=>plain(a)===plain(b), only=list=>list.filter((n,i)=>list.findIndex(x=>same(x,n))===i);
@@ -308,7 +309,7 @@ function quickFields(q) {
   return {near:only(near),rest:all.filter(n=>!near.some(x=>same(x,n)))};
 }
 function quickHtml(q) {
-  const t=today(), beside=addDays(t,q.done?-1:1), other=q.date!==t&&q.date!==beside;
+  const t=today(), beside=addDays(t,q.done?-1:1), far=q.date!==t&&q.date!==beside;
   const day=(d,label)=>`<button type="button" data-day-pick="${d}" aria-pressed="${q.date===d}">${label}</button>`;
   const {near,rest}=quickFields(q), chip=n=>`<button type="button" data-field-pick="${esc(n)}" aria-pressed="${plain(n)===plain(q.field)}">${esc(n)}</button>`;
   const did=new Set(entries.filter(r=>r.done===q.done&&dueDay(r)===q.date&&r.crop===q.crop&&(postWorks.has(r.work)||plain(r.field)===plain(q.field))).map(r=>r.work));
@@ -320,21 +321,33 @@ function quickHtml(q) {
   // 畑でする作業と、畑を分けない「とったあと」の作業を、分けて並べる。
   const post=now.filter(w=>postWorks.has(w)), field=now.filter(w=>!postWorks.has(w));
   if(!field.length)for(const w of later.filter(w=>!postWorks.has(w)).slice(0,3))field.push(...later.splice(later.indexOf(w),1));
-  const tiles=(list,last)=>`<div class="work-tiles">${list.map(tile).join('')}${last&&!later.length?full:''}</div>`, hint=q.done?'やったことを押すと、記録します':'やることを押すと、予定に入ります';
+  const tiles=(list,last)=>`<div class="work-tiles">${list.map(tile).join('')}${last&&!later.length?full:''}</div>`, hint='やったことを押すと、記録します';
+  const dates=`<div class="chips" role="group" aria-label="日付">${day(t,'今日')}${day(beside,q.done?'昨日':'明日')}
+      <label class="chip-date${far?' on':''}"><span>${far?dayText(q.date):'ほかの日'}</span><input type="date" name="quick-date" aria-label="ほかの日" min="${q.done?'1900-01-01':t}" max="${q.done?t:'2100-12-31'}" value="${far?q.date:''}"></label></div>`;
+  const status=q.both?`<div class="segmented wide">${[['done','終わった作業'],['plan','これからの予定']].map(([v,s])=>`<label><input type="radio" name="quick-status" value="${v}" ${q.done===(v==='done')?'checked':''}><span>${s}</span></label>`).join('')}</div>`:'';
+  const kinds=settled?`<div class="settled-crop">${pic(q.crop)}<b>${cropLabel(q.crop)}</b><button type="button" class="link" data-other-crops>ほかの作物</button></div>`:
+      `<fieldset aria-label="作物">${cropChoices(q.crop,'quick-crop')}</fieldset>`;
+  const others=`<fieldset class="later"><legend>ほかの作業</legend><div class="work-tiles">${later.map(tile).join('')}${full}</div></fieldset>`;
   const spots=q.place?'':`<div class="chips" role="group" aria-label="畑">${icon('pin',20)}${near.map(chip).join('')}${q.more?`${rest.map(chip).join('')}<button type="button" data-field-pick="" aria-pressed="${!q.field}">決めない</button><button type="button" class="quick-full">${icon('pen',16)}名前を入れる</button>`:
       `<button type="button" class="more" data-more-fields>${near.length||rest.length?'ほかの畑':'畑を決める'}</button>`}</div>`;
-  const first=post.length&&postFirst(q,post,field,tags), parts=[
+  const first=post.length&&postFirst(q,post,field,tags);
+  // 予定は、時間・作物・作業だけを選ぶ。畑は、選ぶ所が2つ以上あるときだけ聞く。この時期でない作業は、押したら出す。
+  if(!q.done)return `${status}
+    <div class="plan-when"><button type="button" class="when-line" data-when aria-expanded="${!!q.when}">${icon('calendar',21)}<b><small>${dayText(q.date)}</small> <span>${q.at<0?'いつでも':spanText(q.at,q.len)}</span></b><i>${q.when?'閉じる':'変える'}</i></button>
+      ${q.when?`<div class="record-part time-part">${dates}${timeChips(q.at,q.len)}</div>`:''}</div>
+    ${kinds}
+    ${near.length>1||near.length&&!q.field||q.more?spots:''}
+    <fieldset><legend>この時期の作業</legend>${tiles(first?[...post,...field]:[...field,...post],true)}</fieldset>
+    ${!later.length?'':q.all?others:'<button type="button" class="more-works" data-all-works>ほかの作業を見る</button>'}`;
+  const parts=[
     `<section class="work-part">${post.length?'<h3>畑の作業</h3>':''}${spots}${growCard(q,state)}<fieldset${post.length?' aria-label="畑の作業"':''}>${post.length?'':`<legend>${hint}</legend>`}${tiles(field,!first)}</fieldset></section>`,
     post.length?`<section class="work-part post"><h3>とったあとの作業</h3><fieldset aria-label="とったあとの作業">${tiles(post,first)}</fieldset></section>`:''];
-  return `<div class="segmented wide">${[['done','終わった作業'],['plan','これからの予定']].map(([v,s])=>`<label><input type="radio" name="quick-status" value="${v}" ${q.done===(v==='done')?'checked':''}><span>${s}</span></label>`).join('')}</div>
-    <div class="chips" role="group" aria-label="日付">${day(t,'今日')}${day(beside,q.done?'昨日':'明日')}
-      <label class="chip-date${other?' on':''}"><span>${other?`${shortDate(q.date)}（${dayName(q.date)}）`:'ほかの日'}</span><input type="date" name="quick-date" aria-label="ほかの日" min="${q.done?'1900-01-01':t}" max="${q.done?t:'2100-12-31'}" value="${other?q.date:''}"></label></div>
-    ${q.done?'':`<div class="run-part"><h3>続ける日数</h3>${runChips(q.days,q.date)}</div>`}
-    ${settled?`<div class="settled-crop">${pic(q.crop)}<b>${cropLabel(q.crop)}</b><button type="button" class="link" data-other-crops>ほかの作物</button></div>`:
-      `<fieldset aria-label="作物">${cropChoices(q.crop,'quick-crop')}</fieldset>`}
+  return `${status}
+    ${dates}
+    ${kinds}
     ${post.length?`<p class="quick-hint">${hint}</p>`:''}
     ${first?parts.reverse().join(''):parts.join('')}
-    ${later.length?`<fieldset class="later"><legend>ほかの作業</legend><div class="work-tiles">${later.map(tile).join('')}${full}</div></fieldset>`:''}`;
+    ${later.length?others:''}`;
 }
 // とったあとの作業を上に出すとき＝その予定があるか、最近とったかとったあとの作業をした物。畑を押して開いたときは、畑の作業が先。
 function postFirst(q,post,field,tags) {
@@ -347,14 +360,18 @@ function bindQuick(q) {
   const box=$('#quick');
   q.big=false;q.look=null;
   const draw=()=>{
-    const parts=()=>[...box.querySelectorAll('button,input')], at=parts().indexOf(document.activeElement);
+    const parts=()=>[...box.querySelectorAll('button,input')], at=parts().indexOf(document.activeElement), diary=$('#quick-journal');
+    // 時間を自分で選ぶまでは、その日の次に空いている時間を入れておく。
+    if(!q.done&&!q.picked)Object.assign(q,nextFree(q.date));
+    if(diary)diary.hidden=!q.done;
     box.innerHTML=quickHtml(q);
     if(at>=0)parts()[at]?.focus({preventScroll:true});
   };
+  const setStart=n=>{q.at=n;q.len||=usualLong[0];q.picked=true};
   const setCrop=k=>{
     // 自分で選んだ畑は、その作物を作れる所なら残す。
     const kept=q.chosen&&suits(q.field,k);
-    q.crop=k;
+    q.crop=k;q.all=false;
     if(!q.place&&!kept){q.field=usualField(k);q.chosen=false}
   };
   box.addEventListener('change',e=>{
@@ -366,7 +383,7 @@ function bindQuick(q) {
       if(!q.place)title.nodeValue=q.done?'作業を記録':'予定を追加';
     }
     if(name==='quick-date'&&value&&(q.done?value<=today():value>=today()))q.date=value;
-    if(name==='run-end')q.days=runLength(q.date,value);
+    if(name==='plan-at'&&value){const [h,m]=value.split(':').map(Number);setStart(h*60+m)}
     if(name==='quick-crop')setCrop(value);
     if(name==='quick-planted'){
       if(!value||value>today()||value<e.target.min)return;
@@ -381,7 +398,7 @@ function bindQuick(q) {
     if(e.target.type==='date'){try{e.target.showPicker()}catch{}return}
     const b=e.target.closest('button'), d=b?.dataset;
     if(!b)return;
-    if(b.classList.contains('quick-full'))return compose({crop:q.crop,field:q.field,date:q.date,done:q.done,days:q.done?1:q.days});
+    if(b.classList.contains('quick-full'))return compose({crop:q.crop,field:q.field,date:q.date,done:q.done,...(q.done?{}:{at:q.at,len:q.len})});
     if(d.work)return quickSave(q,d.work);
     // 今の作物に選んでいない野菜は、ここから足す。足した野菜を選んで、元の画面に戻る。
     if('moreVeg' in d){
@@ -394,7 +411,10 @@ function bindQuick(q) {
       return $('#garden-head').scrollIntoView({block:'start'});
     }
     if(d.dayPick)q.date=d.dayPick;
-    else if(d.run)q.days=+d.run;
+    else if(d.start!==undefined)setStart(+d.start);
+    else if(d.long){q.len=+d.long;q.picked=true}
+    else if('when' in d)q.when=!q.when;
+    else if('allWorks' in d)q.all=true;
     else if('moreFields' in d)q.more=true;
     else if('otherCrops' in d)q.others=true;
     else if('unplant' in d){if(!save(q.plan?entries.map(r=>r.id===q.planted?q.plan:r):entries.filter(r=>r.id!==q.planted)))return;justDone.delete(q.planted);render()}
@@ -423,29 +443,35 @@ function quickSheet(options={}) {
 }
 function quickSave(q,work) {
   const field=workField(work,q.field), undo=new Map(), unit=usualUnit(q.crop,work);
-  const made=date=>({id:identifier(),crop:q.crop,field,date,work,done:q.done,qty:'',unit,note:'',updated:Date.now()});
-  let next=entries, row=null;
+  const made={id:identifier(),crop:q.crop,field,date:q.date,work,done:q.done,qty:'',unit,note:'',updated:Date.now()};
+  let next=entries, row;
   if(q.done){
     // 同じ作業が予定に入っていたら、二重に書かず、その予定を終わりにする。
-    const fresh=made(q.date), plan=planFor(fresh)||null;
-    row=plan?{...plan,done:true,date:q.date,field:field||plan.field,updated:Date.now()}:fresh;
+    const plan=planFor(made)||null;
+    row=plan?{...plan,done:true,date:q.date,field:field||plan.field,updated:Date.now()}:made;
     next=plan?entries.map(r=>r.id===row.id?row:r):[...entries,row];
     undo.set(row.id,plan);
-  }else for(const d of runDates(q.date,q.days)){
-    // もう入っている日は、増やさずにその予定を使う。
-    const same=entries.find(r=>!r.done&&dueDay(r)===d&&r.crop===q.crop&&r.work===work&&(postWorks.has(work)||plain(r.field)===plain(field))), plan=same||made(d);
-    row??=plan;
-    if(!same){next=[...next,plan];undo.set(plan.id,null)}
+  }else{
+    // もう入っていたら、増やさずにその予定を開く。
+    const same=entries.find(r=>!r.done&&dueDay(r)===q.date&&r.crop===q.crop&&r.work===work&&(postWorks.has(work)||plain(r.field)===plain(field)));
+    if(same)return recordSheet(same,{twice:true});
+    row={...made,...timeOf(q)};
+    next=[...entries,row];
+    undo.set(row.id,null);
   }
-  if(!undo.size){recordSheet(row,{twice:true});return}
   if(!save(next))return;
   finished(undo.get(row.id));
   if(q.place)try{localStorage.setItem(tapKey(),'1')}catch{}
   if(page==='calendar')selected=row.date;
   if(page==='totals')period=row.date;
   if(page==='journal'&&!filteredLogs().some(r=>r.id===row.id)){filter=emptyFilters();remember()}
-  render();
-  recordSheet(row,{fresh:true,undo,from:q});
+  if(q.done){render();return recordSheet(row,{fresh:true,undo,from:q})}
+  // 予定は、紙を閉じて手帳に戻る。
+  const startedIn=mode, day=row.date===addDays(today(),1)?'明日':dayText(row.date);
+  dialog.close();render();showPlan(row.id);
+  // 続けて2回押しても、2回目が後ろの別のボタンに当たらないようにする。
+  document.body.classList.remove('calm');void document.body.offsetWidth;document.body.classList.add('calm');
+  notice(`${row.date===today()?'':day+(row.at<0?'の':' ')}${row.at<0?'予定':clock(row.at)}に入れました`,'取り消す',()=>{if(mode===startedIn&&putBack(undo)){render();notice('取り消しました')}});
 }
 
 // この記録で、畑の絵が変わったときに見せる札。変わらなければ出さない。
@@ -594,7 +620,7 @@ function partners(row) {
 }
 function setPart(row,view) {
   if(row.stock||row.packing)return '';
-  const others=mates(row).filter(r=>r.id!==row.id), on=others.map(r=>r.work), {usual,rest}=partners(row), shown=[...new Set([...usual,...on,...view.off.keys(),...(view.more?rest:[])])];
+  const others=mates(row).filter(r=>r.id!==row.id), on=others.map(r=>r.work), {usual,rest}=partners(row), shown=[...new Set([...usual,...on,...view.off.keys(),...(view.more?rest:row.done||usual.length?[]:rest.slice(0,6))])];
   const detail=r=>[amount(r),r.supply?supplyText(r.supply):'',r.note,r.photos?`写真${r.photos.length}枚`:''].filter(Boolean).join('　')||(totalKind(r.work)?'量を書く':`${supplyWorks[r.work]}を書く`);
   return `<h3>${row.done?'一緒にした作業':'一緒にする作業'}</h3><div class="chips" role="group" aria-label="${row.done?'一緒にした作業':'一緒にする作業'}">${shown.map(w=>
     `<button type="button" data-with="${esc(w)}" aria-pressed="${on.includes(w)}">${on.includes(w)?icon('check',16):''}${esc(w)}</button>`).join('')}${rest.some(w=>!shown.includes(w))?`<button type="button" class="more" data-with-more>${icon('plus',16)}${shown.length?'ほか':'選ぶ'}</button>`:''}</div>
@@ -628,9 +654,15 @@ function toggleMate(row,work,view,undo) {
   ended.forEach(finished);
   if(on&&off.length)view.off.set(work,off);else view.off.delete(work);
 }
+// 予定の紙の行。いまの中身を1行ずつ見せ、押した行だけ選ぶ所を開く。
+const planLine=(key,mark,name,box)=>`<button type="button" class="plan-line" data-line="${key}" aria-expanded="false" aria-controls="line-${key}">${icon(mark,21)}<span>${name}</span><b></b>${icon('right',18)}</button><div id="line-${key}" class="plan-pick" hidden>${box}</div>`;
+function lineTexts(row) {
+  const old=stale(row), at=old||row.stock?null:placeOf(row), run=old?[]:runOf(row), others=mates(row).filter(r=>r.id!==row.id).map(r=>r.work);
+  return {time:at&&(at.at<0?'いつでも':spanText(at.at,at.len)),run:old?null:run.length>1?`${shortDate(run.at(-1).date)}まで${run.length}日間`:'',set:row.stock||row.packing?null:others.join('・'),note:row.note};
+}
 function recordSheet(row,{fresh=false,undo=new Map(),from=null,twice=false}={}) {
   const {id,done}=row, kind=done&&totalKind(row.work), what=done&&Object.hasOwn(supplyWorks,row.work)?supplyWorks[row.work]:'', t=today(), startedIn=mode;
-  const now=()=>entries.find(r=>r.id===id), view={more:false,goOn:false,dropped:null,off:new Map()};
+  const now=()=>entries.find(r=>r.id===id), view={more:false,goOn:false,dropped:null,off:new Map(),line:''};
   const before=[...undo.values()].find(r=>r&&!r.done), goesOn=done&&row.date===t&&!row.stock&&!row.packing;
   const ahead=goesOn||fresh&&done&&restOf(row).length?'<div id="record-next"></div>':'', aheadFirst=!!ahead&&restOf(row).length>0;
   const where=whereText([row]), amounts=kind?lately(logs().filter(r=>r.id!==id&&r.crop===row.crop&&r.qty&&totalKind(r.work)===kind),amount,3):[];
@@ -641,18 +673,19 @@ function recordSheet(row,{fresh=false,undo=new Map(),from=null,twice=false}={}) 
         ${amounts.length?`<div class="chips" role="group" aria-label="前と同じ量">${amounts.map((r,i)=>`<button type="button" data-same="${i}">${amount(r)}</button>`).join('')}</div>`:''}</div>`:'', intoFridge=keepsHarvest(row);
   const finish=`<button type="button" class="primary tall" id="record-done">${icon('check',24)}終わった</button>
         ${row.date>t?`<button type="button" class="outline tall" id="record-today">今日やる</button>`:`<button type="button" class="outline tall" id="record-tomorrow">明日にする</button>`}`;
+  const links=`<div class="record-links"><button type="button" class="outline" id="record-edit">${icon('pen',17)}内容を直す</button>${fresh?`<button type="button" class="outline" id="record-undo">${icon('history',17)}取り消す</button>`:
+        `${goesOn?`<button type="button" class="outline" id="record-back">${icon('history',17)}予定に戻す</button>`:''}<button type="button" class="outline remove" data-remove="${id}">${icon('trash',17)}削除</button>`}</div>`;
+  const memo=`<label>${done?'メモ':''}<textarea name="note" aria-label="メモ" maxlength="1500" rows="2" placeholder="作業の続きや気づいたこと">${esc(row.note)}</textarea></label>`, setBox='<div id="record-set" class="record-part"></div>';
   sheet(`${fresh?icon('check',25)+(done?'記録しました':'予定に入れました'):done?'作業の記録':'予定'}${isDemo()?'<small>お試し</small>':''}`,`<form id="record" data-id="${id}">
     <div class="sheet-body options">
       <div class="record-head">${workPic(row.work,row.crop)}<div><b id="record-name"></b><p>${relative(row.date)===shortDate(row.date)?'':relative(row.date)+'　'}${md(row.date)}（${dayName(row.date)}）${where?`<span>${where}</span>`:''}</p></div></div>
       ${fresh&&done&&before?`<p class="record-plan">${before.date<row.date?shortDate(before.date)+'の':''}予定を終わりにしました。</p>`:''}
       ${twice?'<p class="record-plan">この予定は、もう入っています。</p>':''}
       ${aheadFirst?ahead:''}
-      <div class="record-links"><button type="button" class="outline" id="record-edit">${icon('pen',17)}内容を直す</button>${fresh?`<button type="button" class="outline" id="record-undo">${icon('history',17)}取り消す</button>`:
-        `${goesOn?`<button type="button" class="outline" id="record-back">${icon('history',17)}予定に戻す</button>`:''}<button type="button" class="outline remove" data-remove="${id}">${icon('trash',17)}削除</button>`}</div>
+      ${done?links:`${fresh?'':finish}<div class="plan-lines">${planLine('time','timer','時刻','<div id="record-time" class="record-part time-part"></div>')}${planLine('run','calendar','続ける日数','<div id="record-run" class="record-part run-part"></div>')}${planLine('set','plus','一緒の作業',setBox)}${planLine('note','pen','メモ',memo)}</div>`}
       ${fresh&&done?grownNote(row):''}
-      ${done?'':`<div id="record-time" class="record-part time-part"></div>${fresh?'':finish}<div id="record-run" class="record-part run-part"></div>`}
       ${intoFridge?qtyPart+stockPart:''}
-      <div id="record-set" class="record-part"></div>
+      ${done?setBox:''}
       ${intoFridge?'':stockPart}
       ${intoFridge?'':qtyPart}
       ${what?`<div class="record-part">${row.work==='薬剤散布'?`<div class="supply-top"><h3>${what}</h3><button type="button" class="link" id="record-medic">${icon('search',18)}症状から選ぶ</button></div>`:`<h3>${what}</h3>`}<div class="chips" role="group" aria-label="前に${what}">${supplies.map((s,i)=>`<button type="button" data-supply-pick="${i}" aria-pressed="false">${esc(supplyText(s))}</button>`).join('')}
@@ -663,7 +696,7 @@ function recordSheet(row,{fresh=false,undo=new Map(),from=null,twice=false}={}) 
           <label>使った量<input name="used" maxlength="20" value="${esc(row.supply?.amount||'')}" placeholder="例　100L" autocomplete="off"></label></div>
         <p id="supply-note" role="status"></p></div>`:''}
       ${done?photoField(row.photos,'写真'):''}
-      <label>メモ<textarea name="note" maxlength="1500" rows="2" placeholder="作業の続きや気づいたこと">${esc(row.note)}</textarea></label>
+      ${done?memo:links}
       ${aheadFirst?'':ahead}
       ${done&&!fresh?`<button type="button" class="setting" id="record-again">${icon('history',21)}同じ作業を、${row.date===t?'もう一度':'今日も'}記録する</button>`:''}
     </div>
@@ -675,7 +708,15 @@ function recordSheet(row,{fresh=false,undo=new Map(),from=null,twice=false}={}) 
     if(!r)return;
     $('#record-name').innerHTML=`${cropLabel(r.crop)}の${workLabels(mates(r))}`;
     $('#record-set').innerHTML=setPart(r,view);
-    if(!done){$('#record-run').innerHTML=runPart(r,fresh);$('#record-time').innerHTML=timePart(r)}
+    if(!done){
+      $('#record-run').innerHTML=runPart(r,fresh);$('#record-time').innerHTML=timePart(r);
+      const texts=lineTexts(r), none={run:'この日だけ',set:'なし',note:'なし'};
+      for(const b of form.querySelectorAll('[data-line]')){
+        const key=b.dataset.line, text=texts[key], open=key===view.line&&text!==null, value=b.querySelector('b');
+        b.hidden=text===null;b.setAttribute('aria-expanded',open);b.nextElementSibling.hidden=!open;
+        value.textContent=text||none[key];value.className=text?'':'none';
+      }
+    }
     if(ahead)$('#record-next').innerHTML=nextPart(r,view);
     if(at>=0&&!form.contains(document.activeElement))form.querySelectorAll('button')[at]?.focus({preventScroll:true});
   };
@@ -726,6 +767,14 @@ function recordSheet(row,{fresh=false,undo=new Map(),from=null,twice=false}={}) 
     if(['run-end','plan-at'].includes(e.target.name)){try{e.target.showPicker()}catch{}return}
     const d=e.target.closest('button')?.dataset;
     if(!d||!now())return;
+    if(d.line){
+      view.line=view.line===d.line?'':d.line;
+      draw();
+      if(!view.line)return;
+      $('#line-'+view.line).scrollIntoView({block:'nearest'});
+      if(view.line==='note')f.note.focus();
+      return;
+    }
     if(d.run!==undefined)return setDays(+d.run);
     if(d.start!==undefined)return pickTime({at:+d.start});
     if(d.long)return pickTime({len:+d.long});
