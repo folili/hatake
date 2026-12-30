@@ -68,9 +68,11 @@ function checkPacking(p) {
   const rows=p.rows.map(r=>{
     if(!r||typeof r.size!=='string'||r.size.length>20||!Number.isInteger(r.boxes)||r.boxes<1||r.boxes>999999||
       !Number.isInteger(r.price)||r.price<0||r.price>9999999)throw Error();
-    return {size:r.size,boxes:r.boxes,price:r.price};
+    if(r.use!==undefined&&(!Array.isArray(r.use)||r.use.length>20||new Set(r.use).size!==r.use.length||r.use.some(id=>typeof id!=='string'||!/^[\w-]{1,80}$/.test(id))))throw Error();
+    return {size:r.size,boxes:r.boxes,price:r.price,...(r.use?.length?{use:[...r.use]}:{})};
   });
-  return {seconds:p.seconds,rows};
+  if(p.made!==undefined&&(!Number.isSafeInteger(p.made)||p.made<=0))throw Error();
+  return {seconds:p.seconds,rows,...(p.made?{made:p.made}:{})};
 }
 function packingDescription(p){
   const a=packingTotals(p);
@@ -133,8 +135,26 @@ function sizeRows(d){
       <label><input name="boxes" aria-label="${i+1}行目 箱数" inputmode="numeric" maxlength="6" placeholder="0" value="${esc(r.boxes)}"><span>箱</span></label>
       <button type="button" data-count="${i}" aria-label="${i+1}行目 1箱増やす">${icon('plus',24)}1箱</button>
     </div>
+    ${packLists(d,r).map(list=>`<div class="size-goods" role="group" aria-label="${i+1}行目 使う${packWord(list)}"><b>使う${packWord(list)}</b><div class="chips">${[...list.map(g=>[g.id,g.name+(g.crops.includes(d.crop)?'':'（当時）')]),['','使わない']].map(([id,name])=>
+      `<button type="button" data-pack-use="${id}" data-kind="${list[0].kind}" data-row="${i}" aria-pressed="false">${esc(name)}</button>`).join('')}</div></div>`).join('')}
     <span class="subtotal" data-subtotal="${i}"></span>
   </div>`).join('');
+}
+// 同じ作物に箱（袋）が2つ以上あるときだけ、行ごとに選ぶ所を出す。資材とつないでいない前の記録を直すときは出さない。
+const packLists=(t,row)=>timerEdit&&!timerEdit.made?[]:packChoices(t.crop,row), packWord=list=>list[0].kind==='pack'?'袋':'箱';
+// 選んである箱と、保存すると減る数を描き直す。入力の途中の欄には触らない。
+function drawPack(t) {
+  const box=$('#pack-goods'), sums=new Map();
+  if(!box||!t.rows.some(r=>packLists(t,r).length))return;
+  t.rows.forEach((r,i)=>{
+    for(const list of packLists(t,r)){
+      const id=packPick(t.crop,r,list);
+      document.querySelectorAll(`#packing-rows [data-index="${i}"] [data-kind="${list[0].kind}"]`).forEach(b=>b.setAttribute('aria-pressed',b.dataset.packUse===id));
+    }
+    const boxes=whole(r.boxes,999999);
+    if(boxes>0)for(const id of packUse(t.crop,r))sums.set(id,(sums.get(id)||0)+boxes);
+  });
+  box.innerHTML=timerEdit?'':goodsList().filter(g=>sums.has(g.id)).map(g=>`<span>${esc(g.name)}　<b>−${goodsText(g,sums.get(g.id))}</b></span>`).join('');
 }
 function timerControls(d) {
   if(d.phase==='finished')return `<div class="manual">
@@ -165,7 +185,7 @@ function timerScreen(){
   }
   const t=timerEdit||timerDraft;
   if(!timerEdit)freshDate(t);
-  timerPrev=timerEdit?null:logs().find(r=>r.packing&&r.crop===t.crop)||null;
+  timerPrev=timerEdit?null:worked().find(r=>r.packing&&r.crop===t.crop)||null;
   const last=logs().filter(r=>r.packing&&activeCrops.includes(r.crop)).slice(0,3);
   const demoButton=isDemo()&&!timerEdit&&t.phase==='idle'&&!t.rows.some(r=>r.price||r.boxes||r.size)&&!t.note;
   return `${titleRow(timerEdit?'箱詰め記録を編集':'箱詰めタイマー',
@@ -187,6 +207,7 @@ function timerScreen(){
           <button class="outline" data-action="add-size">${icon('plus',17)}サイズを追加</button></div>
         <div id="packing-rows">${sizeRows(t)}</div>
         <small id="price-note" ${t.rows.some(r=>r.carried)?'':'hidden'}>前回のサイズと単価を入れました。今回の単価に直せます。</small>
+        <p id="pack-goods" class="pack-goods" role="status"></p>
         <div class="pack-result">
           <div class="pay-label">時給換算（売上ベース）</div>
           <div><strong id="pay-rate">—</strong> 円 / 時間</div>
@@ -218,7 +239,7 @@ function tally(t) {
     if(!used)continue;
     if(boxes>0)count+=boxes;
     if(!valid)error ||= `${i+1}行目の箱数は1以上、単価は0以上の整数で入力してください。`;
-    else rows.push({size:r.size.trim(),boxes,price});
+    else rows.push({size:r.size.trim(),boxes,price,...(!timerEdit||timerEdit.made?{use:packUse(t.crop,r)}:{})});
   }
   const pack={seconds:secs,rows};
   const {revenue,rate}=packingTotals(pack);
@@ -248,8 +269,8 @@ function tickTimer() {
   if(page==='home'&&timerDraft&&$('#banner-clock'))$('#banner-clock').textContent=clockText(secondsOf(timerDraft)||0);
 }
 function editPacking(r){
-  timerEdit={...baseTimer(r.crop),id:r.id,field:r.field,date:r.date,note:r.note,phase:'finished',
-    ...timeFields(r.packing.seconds),rows:r.packing.rows.map(x=>({size:x.size,boxes:String(x.boxes),price:String(x.price)}))};
+  timerEdit={...baseTimer(r.crop),id:r.id,field:r.field,date:r.date,note:r.note,phase:'finished',made:r.packing.made,
+    ...timeFields(r.packing.seconds),rows:r.packing.rows.map(x=>({size:x.size,boxes:String(x.boxes),price:String(x.price),saved:{crop:r.crop,ids:x.use||[]}}))};
   page='timer';remember();render();window.scrollTo(0,0);
 }
 function showTimerError(message) {
@@ -257,23 +278,29 @@ function showTimerError(message) {
   if(!box)return;
   box.hidden=false;box.textContent=message;box.scrollIntoView({block:'nearest'});
 }
-function savePacking(t){
+// next＝保存したあと、続けて計る作物。
+function savePacking(t,next=''){
   const {pack,error}=tally(t);
   if(error){showTimerError(error);return}
   if(t.rows.some(r=>r.price.trim()&&!r.boxes.trim()&&!r.carried)){
     showTimerError('単価を入れた行の箱数も入力するか、その行を外してください。');return;
   }
+  for(const [i,r] of t.rows.entries())for(const list of packLists(t,r))if(r.boxes.trim()&&packPick(t.crop,r,list)===undefined){
+    showTimerError(`${r.size.trim()?`「${r.size.trim()}」`:i+1+'行目'}に使った${packWord(list)}を選んでください。`);return;
+  }
   if(!timerEdit&&!writeTimer())return;
-  const made={id:timerEdit?timerEdit.id:identifier(),date:t.date,crop:t.crop,field:t.field.trim(),note:t.note.trim(),
+  const was=timerEdit&&entries.find(r=>r.id===timerEdit.id), old=was&&was.packing, stamp=timerEdit?timerEdit.made:goodsClock();
+  if(stamp)pack.made=stamp;
+  const made={...was,id:timerEdit?timerEdit.id:identifier(),date:t.date,crop:t.crop,field:t.field.trim(),note:t.note.trim(),
     work:'箱詰め',qty:'',unit:'箱',done:true,updated:Date.now(),packing:pack};
   const isEdit=!!timerEdit, before=JSON.stringify(timerDraft), savedIn=mode;
   const plan=isEdit?undefined:planFor(made), record=closing(plan,made);
   if(!save(isEdit||plan?entries.map(r=>r.id===record.id?record:r):[...entries,record]))return;
   finished(plan);
-  if(!isEdit){timerDraft=null;writeTimer()}
+  if(!isEdit){timerDraft=next?baseTimer(next):null;writeTimer()}
   const rate=packingTotals(pack).rate;
-  navigate('journal');
-  const message=`箱詰めを保存しました。時給換算 ${roundYen(rate)}円`;
+  navigate(next?'timer':'journal');
+  const message=`${next?crops[t.crop].name+'の':''}箱詰めを保存しました。時給換算 ${roundYen(rate)}円${goodsAfter(...[old,pack].filter(Boolean))}`;
   if(isEdit)return notice(message);
   notice(message,'計測に戻る',()=>{
     if(mode!==savedIn||!entries.some(r=>r.id===record.id))return;
@@ -309,11 +336,34 @@ function reopenTimer(t){
   $('#gap-rested').onclick=()=>go(false);
 }
 function lastSizes(k){
-  const prev=logs().find(r=>r.crop===k&&r.packing);
+  const prev=worked().find(r=>r.crop===k&&r.packing);
   return prev?prev.packing.rows.map(r=>({size:r.size,boxes:'',price:String(r.price),carried:true})):[blankSize()];
 }
 function mightReuse(t) {
   return t.rows.every(r=>!r.boxes&&!r.price&&!r.size||(!r.boxes&&r.carried));
+}
+// 作物の名前だけを変える。入れた箱数・単価・時間はそのまま。使う箱は、その作物で選んだ物になる。
+function setTimerCrop(t,crop){
+  if(t.field===usualField(t.crop))t.field='';
+  if(!timerEdit&&mightReuse(t))t.rows=lastSizes(crop);
+  t.crop=crop;
+  drawTimer();
+}
+// 計りかけ・入力の途中で別の作物を押したとき。
+function askCrop(t,crop){
+  const from=cropLabel(t.crop), to=cropLabel(crop), boxes=t.rows.reduce((n,r)=>n+(whole(r.boxes,999999)||0),0), secs=secondsOf(t);
+  const has=[boxes?fmt(boxes)+'箱':'',secs>0?duration(secs):''].filter(Boolean).join('・'), go=fn=>()=>{dialog.close();if(timerDraft===t&&page==='timer')fn()};
+  render();
+  sheet(`${from}の箱詰めの途中です`,`<div class="sheet-body switch-crop">${has?`<p class="explain">${from}　<b>${has}</b></p>`:''}
+    <button type="button" class="primary tall" id="switch-save">${icon('check',22)}<span>${from}を保存して、<wbr>${to}に移る</span></button>
+    <button type="button" class="outline tall" id="switch-name">${icon('pen',20)}<span>作物だけ、<wbr>${to}に直す</span></button>
+    <button type="button" class="link center" data-action="close">${from}に戻る</button></div>`);
+  $('#switch-save').onclick=go(()=>{
+    // 時間を入れていなければ、入れる所を出す。
+    if(t.phase==='idle')return timerAction({action:'save-timer'});
+    savePacking(t,crop);
+  });
+  $('#switch-name').onclick=go(()=>setTimerCrop(t,crop));
 }
 function drawTimer(){
   if(!writeTimer())return;
@@ -325,10 +375,9 @@ function timerInput(e){
   const t=timerEdit||timerDraft;
   const name=node.name;
   if(name==='timer-crop'){
-    if(t.field===usualField(t.crop))t.field='';
-    if(!timerEdit&&mightReuse(t))t.rows=lastSizes(node.value);
-    t.crop=node.value;
-    drawTimer();return;
+    if(node.value===t.crop)return;
+    if(!timerEdit&&timerInProgress(t))askCrop(t,node.value);else setTimerCrop(t,node.value);
+    return;
   }
   if(['hours','minutes','seconds','field','note','date'].includes(name))t[name]=node.value;
   else if(['size','price','boxes'].includes(name)){
@@ -344,6 +393,7 @@ function timerInput(e){
   $('#timer-warning').hidden=true;
   writeTimer();
   tickTimer();
+  drawPack(t);
 }
 function timerAction(d){
   const t=timerEdit||timerDraft;
@@ -366,6 +416,12 @@ function timerAction(d){
     const input=$(`[data-index="${i}"] [name=boxes]`);
     input.value=r.boxes;
     timerInput({target:input});return;
+  }
+  if(d.packUse!==undefined){
+    const r=t.rows[Number(d.row)];
+    r.use={...r.use,[t.crop]:{...r.use?.[t.crop],[d.kind]:d.packUse}};
+    $('#timer-warning').hidden=true;
+    writeTimer();drawPack(t);return;
   }
   if(d.cut!==undefined){
     const i=Number(d.cut);

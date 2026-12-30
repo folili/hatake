@@ -61,7 +61,7 @@ function signOpen(s) {
   if(!signNotes.ids.has(s.id)){
     const works=signWorks(s), field=plain(s.field);
     signNotes.ids.set(s.id,!s.closed&&s.date<=t&&daysFrom(s.date,t)<=signKinds[s.kind].days&&
-      !entries.some(r=>r.done&&r.date>=s.date&&works.includes(r.work)&&(r.date>s.date||r.updated>s.updated)&&plain(r.field)===field));
+      !entries.some(r=>r.done&&r.date>=s.date&&works.includes(r.work)&&(r.date>s.date||workedAt(r)>s.updated)&&plain(r.field)===field));
   }
   return signNotes.ids.get(s.id);
 }

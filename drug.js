@@ -9,7 +9,7 @@ const drugMarks={
   swarm:['虫が集まる','assets/swarm.svg'],hole:['穴・食べあと','assets/holes.svg'],trail:['白い筋','assets/trail.svg'],scrape:['かすれ','assets/scrape.svg'],
   powder:['白い粉','assets/powder.svg'],rust:['さび色の粉','assets/rust.svg'],spots:['斑点','assets/spots.svg'],mold:['かび・白い糸','assets/mold.svg'],
   mosaic:['まだら・縮れ','assets/mosaic.svg'],yellow:['黄色くなる','assets/yellow.svg'],burn:['葉先・ふちが枯れる','assets/burn.svg'],wilt:['しおれる','assets/wilt.svg'],
-  rot:['腐る','assets/rotten.svg'],bore:['実や茎に虫の穴','assets/bore.svg'],gall:['こぶ','assets/gall.svg'],rough:['傷・割れ・変な形','assets/rough.svg']};
+  rot:['腐る','assets/rotten.svg'],bore:['実や茎に虫の穴','assets/bore.svg'],gall:['こぶ','assets/gall.svg'],fall:['花や実が落ちる','assets/fall.svg'],rough:['傷・割れ・変な形','assets/rough.svg']};
 const drugSorts=['病気','虫','育ちの乱れ'];
 
 function loadDrugs() {
@@ -124,6 +124,10 @@ function drawMedic(keep=false) {
   if(focus>=0)[...medic.querySelectorAll('button,input')][focus]?.focus({preventScroll:true});
   else (medic.querySelector('[data-medic-back]')||medic.querySelector('[data-medic-close]')).focus({preventScroll:true});
 }
+// 登録の一覧がまだ無い作物は、症状までを出して、薬は農林水産省のページへ案内する。
+const medicListed=()=>Object.hasOwn(drugData.crops,medicine.crop);
+const medicAway=()=>`<p class="medic-none">${cropLabel(medicine.crop)}に使える薬の一覧は、まだこのアプリに入っていません。</p>
+      <a class="setting" href="https://pesticide.maff.go.jp/" target="_blank" rel="noopener">${icon('search',22)}農林水産省のページで調べる${icon('right')}</a>`;
 const medicSource=()=>`<p class="medic-source">出典：農林水産省「農薬登録情報提供システム」（${drugData.at.replace(/^(\d+)-0?(\d+)-0?(\d+)$/,'$1年$2月$3日')}の登録）を加工して作成。使う前に、ラベルの作物・倍率・時期を確かめてください。</p>`;
 // トマトとミニトマト、サヤエンドウと実えんどうは、登録がちがう。
 function medicOwn() {
@@ -143,15 +147,14 @@ const medicViews={
   },
   marks() {
     const signs=medicSigns(), want={bug:1,sick:0}[medicine.kind];
-    if(!Object.hasOwn(drugData.crops,medicine.crop))return {title:'薬を調べる',body:`<p>${cropLabel(medicine.crop)}の登録は、まだこのアプリに入っていません。</p>
-      <a class="setting" href="https://pesticide.maff.go.jp/" target="_blank" rel="noopener">${icon('search',22)}農林水産省のページで調べる${icon('right')}</a>`};
+    if(!medicListed()&&!signs.length)return {title:'薬を調べる',body:medicAway()};
     // 「虫がいる」から来たら虫の、「病気かも」から来たら病気の様子を先に並べる。
     const count=k=>signs.filter(s=>s[8].includes(k)), score=k=>count(k).filter(s=>s[1]===want).length/count(k).length;
     const keys=Object.keys(drugMarks).filter(k=>count(k).length).map((k,i)=>[k,want===undefined?0:Math.round(score(k)*2),i]).sort((a,b)=>b[1]-a[1]||a[2]-b[2]).map(x=>x[0]);
     const known=[...new Set([...drugShelf(),...logs().filter(r=>r.supply&&r.crop===medicine.crop&&r.work==='薬剤散布').map(r=>r.supply.name)])].filter(n=>medicFind(n).length).slice(0,8);
     return {title:'どんな様子ですか',body:`<div class="work-tiles mark-tiles">${keys.map(k=>`<button type="button" data-medic-mark="${k}"><img src="${drugMarks[k][1]}" alt=""><span>${drugMarks[k][0]}</span></button>`).join('')}</div>
       <button type="button" class="setting" data-medic-names>${icon('list',22)}病気・虫の名前から選ぶ${icon('right')}</button>
-      <button type="button" class="setting" data-medic-goods>${icon('search',22)}薬の名前から調べる${icon('right')}</button>
+      ${medicListed()?`<button type="button" class="setting" data-medic-goods>${icon('search',22)}薬の名前から調べる${icon('right')}</button>`:''}
       ${known.length?`<div><h3>うちの薬</h3><div class="chips">${known.map(n=>`<button type="button" data-medic-good="${esc(n)}">${esc(n)}</button>`).join('')}</div></div>`:''}`};
   },
   signs({mark}) {
@@ -169,7 +172,7 @@ const medicViews={
     const facts=[['出る所',where],['様子',look],['見分け方',tell],['手当て',care]].filter(([,t])=>t).map(([k,t])=>`<div><dt>${k}</dt><dd>${esc(t)}</dd></div>`).join('');
     const none=sort===2?'薬では治りません。':ids.length?'':`${cropLabel(medicine.crop)}のこの${sort?'虫':'病気'}に、手でまける薬の登録はありません。`;
     return {title:esc(name),body:`<dl class="medic-facts">${facts}</dl>
-      ${none?`<p class="medic-none">${none}</p>`:`${carrier?`<p class="medic-none">かかった株は薬では治りません。${esc(carrier)}がうつすので、その虫の薬を出しています。</p>`:''}${medicKinds(v,ids,name)}`}`};
+      ${sort!==2&&!medicListed()?medicAway():none?`<p class="medic-none">${none}</p>`:`${carrier?`<p class="medic-none">かかった株は薬では治りません。${esc(carrier)}がうつすので、その虫の薬を出しています。</p>`:''}${medicKinds(v,ids,name)}`}`};
   },
   pest(v) {
     return {title:esc(drugPest(v.i)),body:medicKinds(v,[v.i],drugData.pests[v.i])};

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+<ellipse cx="60" cy="108" rx="44" ry="5" fill="#4c4a1c" opacity=".13"/>
+<path fill="#a9542f" d="M30 66h60l-7 36q-1 5-6 5H43q-5 0-6-5z"/><path fill="#c66a3e" d="M30 66h27l-2 41H43q-5 0-6-5z"/><rect x="25" y="57" width="70" height="13" rx="4" fill="#b9603a"/><rect x="25" y="57" width="36" height="13" rx="4" fill="#d67c4e"/><path fill="#5f4128" d="M32 57q28-11 56 0z"/><path stroke="#7a5a34" stroke-width="5" stroke-linecap="round" d="M60 54V24m0 16 13-9m-13 18-14-11"/>
+<g transform="translate(60 26) rotate(-90)"><path fill="#2f7a35" d="M0 0C4.8-10.8 14.5-10.0 22 0C14.5 10.0 4.8 10.8 0 0"/><path fill="#5aa04a" d="M0 0C4.8-10.8 14.5-10.0 22 0Q11.0-1 0 0"/><path stroke="#a9d27c" stroke-width="1.5" stroke-linecap="round" d="M1 0H18.5"/></g>
+<g transform="translate(60 27) rotate(-150)"><path fill="#2f7a35" d="M0 0C5.3-10.8 15.8-10.0 24 0C15.8 10.0 5.3 10.8 0 0"/><path fill="#5aa04a" d="M0 0C5.3-10.8 15.8-10.0 24 0Q12.0-1 0 0"/><path stroke="#a9d27c" stroke-width="1.5" stroke-linecap="round" d="M1 0H20.2"/></g>
+<g transform="translate(60 27) rotate(-28)"><path fill="#2f7a35" d="M0 0C5.3-10.8 15.8-10.0 24 0C15.8 10.0 5.3 10.8 0 0"/><path fill="#5aa04a" d="M0 0C5.3-10.8 15.8-10.0 24 0Q12.0-1 0 0"/><path stroke="#a9d27c" stroke-width="1.5" stroke-linecap="round" d="M1 0H20.2"/></g>
+<g transform="translate(72 32) rotate(-8)"><path fill="#2f7a35" d="M0 0C5.3-10.8 15.8-10.0 24 0C15.8 10.0 5.3 10.8 0 0"/><path fill="#5aa04a" d="M0 0C5.3-10.8 15.8-10.0 24 0Q12.0-1 0 0"/><path stroke="#a9d27c" stroke-width="1.5" stroke-linecap="round" d="M1 0H20.2"/></g>
+<g transform="translate(47 39) rotate(-172)"><path fill="#2f7a35" d="M0 0C5.3-10.8 15.8-10.0 24 0C15.8 10.0 5.3 10.8 0 0"/><path fill="#5aa04a" d="M0 0C5.3-10.8 15.8-10.0 24 0Q12.0-1 0 0"/><path stroke="#a9d27c" stroke-width="1.5" stroke-linecap="round" d="M1 0H20.2"/></g>
+<g transform="translate(47 39) rotate(-112)"><path fill="#2f7a35" d="M0 0C4.0-8.1 11.9-7.5 18 0C11.9 7.5 4.0 8.1 0 0"/><path fill="#5aa04a" d="M0 0C4.0-8.1 11.9-7.5 18 0Q9.0-1 0 0"/><path stroke="#a9d27c" stroke-width="1.5" stroke-linecap="round" d="M1 0H15.1"/></g>
+<path fill="none" stroke="#4e7c8f" stroke-width="6" stroke-linecap="round" d="M12 50q-4-24 16-34"/><path fill="#4e7c8f" d="m22 7 17 5-13 14z"/>
+</svg>

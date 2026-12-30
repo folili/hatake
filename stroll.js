@@ -19,12 +19,12 @@ function ringGap(ring,x,y) {
 // 点と、道の線との近さ。
 const strollGap=(line,x,y)=>Math.min(...line.slice(1).map(([bx,by],i)=>{const [ax,ay]=line[i],dx=bx-ax,dy=by-ay,t=Math.min(1,Math.max(0,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-ax-dx*t,y-ay-dy*t)}));
 // 1枚の畑の見た目。作物と、記録から決まるいまの様子。
-function strollPlot(q,ring) {
-  const crop=walkCrop(q), base={place:q,ring,house:!!q.house,rest:q.use==='rest',state:walkState(q),look:q.look};
+function strollPlot(q,ring,m) {
+  const crop=walkCrop(q), base={place:q,ring,m,trees:treesIn3d(q,m),vines:vinesIn3d(q,m),house:!!q.house,rest:q.use==='rest',state:walkState(q),look:q.look};
   return crop==='kiwi'||crop==='rice'?{...base,crop,now:walkNow(q,crop)}:crop?{...base,parts:walkParts(q,crop)}:base;
 }
 // 押した所を見分けるときの、畑の高さ。
-const strollHigh=q=>q.kind==='home'||q.house?3:walkCrop(q)==='kiwi'?2.7:.9;
+const strollHigh=q=>q.kind==='home'||q.house?3:walkCrop(q)==='kiwi'?2.7:crops[walkCrop(q)]?.tree||placeTrees(q).length?3.2:.9;
 const strollGrown=q=>q.kind==='field'&&!!q.shape&&(!q.house||!!walkCrop(q));
 function strollPlan(p) {
   const list=strollGroup(p), mid=k=>(Math.min(...list.map(q=>q.at[k]))+Math.max(...list.map(q=>q.at[k])))/2, lat=mid(0), lon=mid(1), k=111320*Math.cos(lat*Math.PI/180), m=q=>[(q[1]-lon)*k,(q[0]-lat)*110540], ring=r=>r.map(m);
@@ -32,7 +32,7 @@ function strollPlan(p) {
   const stops=list.map(q=>{const r=q.shape?ring(q.shape):walkBlock(m(q.at));return {place:q,ring:r,mid:ringMiddle(r)}}), grown=s=>strollGrown(s.place);
   const look=l=>walkLook(l,ring);
   return {stops,near,soil:placesSoil,things:walkThings(m,far),
-    site:{roads:placesRoads.map(r=>({...r,line:ring(r.line)})).filter(r=>near(r.line)),plots:stops.filter(grown).map(s=>strollPlot(s.place,s.ring)),rings:stops.map(s=>s.ring),picks:stops.map(({place:q,ring})=>({ring,own:q.kind==='field',high:strollHigh(q)}))},
+    site:{roads:placesRoads.map(r=>({...r,line:ring(r.line)})).filter(r=>near(r.line)),plots:stops.filter(grown).map(s=>strollPlot(s.place,s.ring,m)),rings:stops.map(s=>s.ring),picks:stops.map(({place:q,ring})=>({ring,own:q.kind==='field',high:strollHigh(q)}))},
     fields:placesAround.map(ring).filter(near).map(r=>({ring:r,color:'#cfc1a2',grass:.35,around:true})),
     houses:[...stops.filter(s=>!grown(s)&&(s.place.house||s.place.kind==='home')).map(s=>({ring:s.ring,type:walkBuilding(s.place),...look(s.place.look)})),...placesBuilt.map(b=>({ring:ring(b.shape),type:b.type,...look(b.look)})).filter(b=>(b.look?far:near)(b.ring))]};
 }
@@ -193,7 +193,7 @@ function strollCropCard(q,crop,word) {
   return `<button type="button" data-stroll-crop>${q.use||crop?`${q.use?useImage(q.use):pic(crop)}<b>${q.use?usesOf(q)[q.use][0]:cropLabel(crop)}</b><span>${word}を<wbr>変える</span>`:`${icon('sprout',32)}<b>${word}を決める</b>${icon('right',22)}`}</button>`;
 }
 function strollCrops(q) {
-  const now=q.use?':'+q.use:placeCrop(q), uses=Object.entries(usesOf(q)).map(([k,[label]])=>[':'+k,useImage(k)+label]), list=cropKeys.filter(k=>!isGarden(k)||k===now).map(k=>[k,pic(k)+cropLabel(k)]);
+  const now=q.use?':'+q.use:placeCrop(q), uses=Object.entries(usesOf(q)).map(([k,[label]])=>[':'+k,useImage(k)+label]), list=cropKeys.filter(k=>fieldCrop(k)||k===now).map(k=>[k,pic(k)+cropLabel(k)]);
   const all=[...q.house?[...uses,...list]:[...list,...uses],...q.use||placeFixed(q)?[['','決めない']]:[]];
   sheet(`${esc(q.name)}の${q.house?'使い道':'作物'}`,`<div class="sheet-body"><div class="crop-picks">${all.map(([k,inside])=>`<button type="button" data-usual="${esc(k)}" aria-pressed="${k===now}">${inside}</button>`).join('')}</div></div>`);
   $('.crop-picks').onclick=e=>{
@@ -281,7 +281,7 @@ function strollSettle(name,picked) {
 // 1枚の畑を、いまの記録とメモの姿に作り直す。
 function strollShow(q) {
   const {view,plan}=walking, i=plan?.site.plots.findIndex(x=>x.place.name===q.name);
-  if(view&&i>=0)view.renew(i,plan.site.plots[i]=strollPlot(q,plan.site.plots[i].ring));
+  if(view&&i>=0)view.renew(i,plan.site.plots[i]=strollPlot(q,plan.site.plots[i].ring,plan.site.plots[i].m));
 }
 // 作業を記録したあと。作物の無かったハウスに記録して中が見えるようになったときは、景色ごと作り直す。
 function strollRenew() {

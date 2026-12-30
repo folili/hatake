@@ -20,7 +20,7 @@ const workPictures={
   キウイの貯蔵:'assets/fridge.svg',自家用:'assets/eat.svg',廃棄:'assets/discard.svg',冷蔵庫の点検:'assets/inspect.svg',数え直し:'assets/tally.svg',
   摘心:'assets/pinch.svg',整枝:'assets/shears.svg',下葉かき:'assets/lowleaf.svg',敷きわら:'assets/strawbed.svg',玉直し:'assets/turn.svg',マルチ外し:'assets/unroll.svg',
   防虫ネット:'assets/netting.svg',鳥よけ:'assets/birdnet.svg',防寒:'assets/cover.svg',とう摘み:'assets/budstalk.svg',つる返し:'assets/vinelift.svg',つる刈り:'assets/vinecut.svg',
-  子株取り:'assets/runner.svg',株分け:'assets/split.svg',ショウガの種の準備:'assets/shoga.svg',ニンニクの種の準備:'assets/ninniku.svg',落花生の種の準備:'assets/peanut.svg'};
+  子株取り:'assets/runner.svg',株分け:'assets/split.svg',渋抜き:'assets/astringent.svg',干し柿作り:'assets/driedkaki.svg',鉢の植え替え:'assets/repot.svg',月桂樹の乾燥:'assets/laureldry.svg',ショウガの種の準備:'assets/shoga.svg',ニンニクの種の準備:'assets/ninniku.svg',落花生の種の準備:'assets/peanut.svg'};
 const workPic=(w,crop)=>{const key=[crops[crop]?.name+'の'+w,w].find(k=>Object.hasOwn(workPictures,k));return key?`<img src="${workPictures[key]}" alt="">`:icon('pen',34)};
 // 地図の畑を押して記録したことがあれば、押し方の案内はもう出さない。
 const tapKey=()=>storageKey+'tap';
@@ -39,7 +39,7 @@ function workStage(crop,work) {
 function fieldState(crop,field,date,rows=logs()) {
   const {grow}=crops[crop], state=recordState(crop,field,date,rows), seen=grow?.ask&&fieldPlace(field)?.use!=='nursery'&&seenGrowth(crop,field,date);
   if(!seen)return state;
-  const step=+seen.text, gone=daysFrom(seen.date,date), after=rows.filter(r=>r.crop===crop&&!r.packing&&plain(r.field)===plain(field)&&r.date<=date&&(r.date>seen.date||r.date===seen.date&&r.updated>seen.updated));
+  const step=+seen.text, gone=daysFrom(seen.date,date), after=rows.filter(r=>r.crop===crop&&!r.packing&&plain(r.field)===plain(field)&&r.date<=date&&(r.date>seen.date||r.date===seen.date&&workedAt(r)>seen.updated));
   const did=(...kinds)=>after.some(r=>kinds.includes(workStage(crop,r.work))), picked=after.some(r=>totalKind(r.work)==='収穫'), base={rested:state?.rested??Infinity,marked:step,after};
   if(step===5)return gone>150||picked||did('start','grow')?state:{...base,stage:'prep',days:null,planted:'',cycle:state?.stage==='prep'?state.cycle:after};
   const days=growViews[crop].steps[step].from+gone;
@@ -173,6 +173,8 @@ function seasonWorks(crop,date,field,done=true) {
 // ---- 畑のいまごろの姿（3Dの絵）。1枚に5段階を横に並べてある。「段階:植えてからの日数」（キウイだけは月）。
 // 3つ目は、記録すると絵が進む作業。「土寄せ:1/2/3」＝1回目で段階1、2回目で2、3回目からは3の絵にする。
 // 日数の出典と決め方は research/作業の一覧.md、絵の作り方は 3d/参考にした資料.md。
+// 庭や家庭菜園の木。植え替えないので、日数ではなく月で育つ。
+const treeCrops=['kuri','kaki','mikan','yuzu','lemon','avocado','gekkeiju'];
 const growViews=Object.fromEntries(Object.entries({
   negi:['assets/grow/negi.webp','植え付け:0 土入れ:40 溝をうめる:65 土寄せ:90 収穫:135','土寄せ:1/2/3 止め土:3'],
   kiwi:['assets/grow/kiwi.webp','枝を切る:12 芽が伸びる:4 花が咲く:5 実を減らす:6 収穫:10','剪定:0 芽かき:1 受粉:2 摘果:3 収穫:4'],
@@ -210,7 +212,14 @@ const growViews=Object.fromEntries(Object.entries({
   ichigo:['assets/grow/ichigo.webp','植え付け:0 冬を越す:50 葉が増える:145 花が咲く:175 収穫:210','受粉:3'],
   komatsuna:['assets/grow/komatsuna.webp','芽が出る:0 本葉が開く:10 間引き:15 葉が茂る:25 収穫:35','間引き:0/2'],
   shungiku:['assets/grow/shungiku.webp','芽が出る:0 間引き:20 葉が増える:28 葉が茂る:35 収穫:42','間引き:0/1'],
-  nira:['assets/grow/nira.webp','植え付け:0 葉が増える:30 株が太る:90 冬を越す:170 収穫:290']
+  nira:['assets/grow/nira.webp','植え付け:0 葉が増える:30 株が太る:90 冬を越す:170 収穫:290'],
+  kuri:['assets/grow/kuri.webp','枝を切る:12 芽が伸びる:4 花が咲く:6 いがが太る:7 収穫:9','剪定:0 収穫:4'],
+  kaki:['assets/grow/kaki.webp','枝を切る:12 芽が伸びる:4 花が咲く:5 実が太る:6 収穫:10','剪定:0 摘果:3 収穫:4'],
+  mikan:['assets/grow/mikan.webp','冬を越す:1 花が咲く:5 実がつく:6 実が太る:8 収穫:11','摘果:2 収穫:4'],
+  yuzu:['assets/grow/yuzu.webp','冬を越す:1 花が咲く:5 実がつく:6 実が太る:8 収穫:11','摘果:2'],
+  lemon:['assets/grow/lemon.webp','冬を越す:2 花が咲く:5 実がつく:6 実が太る:8 収穫:11','摘果:2'],
+  avocado:['assets/grow/avocado.webp','冬を越す:2 花が咲く:5 実がつく:6 実が太る:8 収穫:11','受粉:1'],
+  gekkeiju:['assets/grow/gekkeiju.webp','冬を越す:12 花が咲く:4 新しい葉:5 葉が茂る:7 収穫:10']
 }).map(([k,[src,text,marks='']])=>[k,{src,steps:text.split(' ').map(s=>s.split(':')).map(([name,from])=>({name,from:+from})),
   marks:Object.fromEntries(marks.split(' ').filter(Boolean).map(s=>s.split(':')).map(([w,to])=>[w,to.split('/').map(Number)]))}]));
 // 記録した作業から見た段階。広い畑を何日かに分けた分（間が4日まで）は1回と数える。
@@ -228,11 +237,11 @@ function growStep(crop,state,date,field='',rows=logs()) {
   const {steps,marks}=growViews[crop]||{}, {grow}=crops[crop];
   if(!steps)return -1;
   if(!grow.ask){
-    // 木は植え替えないので、月で決める。毎年キウイの畑なら、記録が無くても出す。
+    // 木は植え替えないので、月で決める。毎年キウイの畑と庭の木は、記録が無くても出す。
     const seen=seenGrowth(crop,field,date);
-    if(!state&&!seen&&placeFixed(fieldPlace(field))!==crop)return -1;
+    if(!state&&!seen&&!crops[crop].tree&&placeFixed(fieldPlace(field))!==crop)return -1;
     const now=treeStep(crop,date,field,rows);
-    if(!seen||daysFrom(seen.date,date)>200||rows.some(r=>r.crop===crop&&plain(r.field)===plain(field)&&r.date<=date&&(r.date>seen.date||r.date===seen.date&&r.updated>seen.updated)&&Object.hasOwn(marks,r.work)))return now;
+    if(!seen||daysFrom(seen.date,date)>200||rows.some(r=>r.crop===crop&&plain(r.field)===plain(field)&&r.date<=date&&(r.date>seen.date||r.date===seen.date&&workedAt(r)>seen.updated)&&Object.hasOwn(marks,r.work)))return now;
     // 選んだ生育が月より先なら月が追いつくまで、月より遅いなら次の月の段階になるまで、選んだほうを出す。
     const step=+seen.text, then=treeStep(crop,seen.date,field,rows), ahead=(step-then+5)%5;
     return (ahead<=2?(step-now+5)%5<=ahead:now===then)?step:now;
@@ -245,14 +254,15 @@ function growStep(crop,state,date,field='',rows=logs()) {
   // ネギのように、先にする作業からの日数で収穫が決まる物は、その記録に合わせる。
   return !key?n:last?daysFrom(last.date,date)>=gap-3?4:3:Math.min(3,n);
 }
-// 月と作業の記録から決まる、キウイの段階。
+// 月と作業の記録から決まる、木の段階。その月までに始まった段階のうち、いちばん新しい物。
+const treeMonth=(steps,month)=>steps.map((s,i)=>[(month-s.from+12)%12,i]).sort((a,b)=>a[0]-b[0])[0][1];
 function treeStep(crop,date,field,rows) {
-  const {steps,marks}=growViews[crop], month=+date.slice(5,7), n=steps.filter((s,i)=>i&&month>=s.from&&month<12).length;
+  const {steps,marks}=growViews[crop], n=treeMonth(steps,+date.slice(5,7));
   // その月より早く次の作業をしたら（6月になる前の摘果・12月になる前の剪定など）、絵も次へ進める。
   const last=rows.find(r=>r.crop===crop&&plain(r.field)===plain(field)&&r.date<=date&&daysFrom(r.date,date)<=45&&Object.hasOwn(marks,r.work));
   return last&&marks[last.work][0]===(n+1)%5?(n+1)%5:n;
 }
-// 作業の時期を見る月。キウイの生育を月と違う段階に選んだときは、その段階の月で並べる。
+// 作業の時期を見る月。木の生育を月と違う段階に選んだときは、その段階の月で並べる。
 function seenMonth(crop,date,field) {
   const month=+date.slice(5,7), seen=crops[crop].grow&&!crops[crop].grow.ask&&seenGrowth(crop,field,date);
   if(!seen)return month;
@@ -281,7 +291,7 @@ function stateLine(q,state) {
   const last=state?.cycle[0], days=last&&daysFrom(last.date,q.date), ago=last&&!q.place?`<span class="ago">前回は${esc(workNames(mates(last)))}<span>（${days?`${days}日前`:relative(last.date)}）</span></span>`:'';
   // 畑を見て選んだ生育のときは、日数は植えた日の記録があるときだけ出す。
   const seen=state?.marked>=0, grown=seen?state.planted?daysFrom(state.planted,q.date):null:state?.days??null, picking=state?.stage==='reap'&&!seen;
-  const text=!state?'':state.stage==='prep'?grow.idle||'植える前の準備':grown===null?picking?'収穫中':'':`${grow.start}から${grown}日${picking?'・収穫中':''}`;
+  const text=!state?'':crops[q.crop].tree?picking?'収穫中':'':state.stage==='prep'?grow.idle||'植える前の準備':grown===null?picking?'収穫中':'':`${grow.start}から${grown}日${picking?'・収穫中':''}`;
   // 畑に植わっている時期だけ、植えた日を聞く。
   const month=+q.date.slice(5,7), growing=crops[q.crop].tasks.some(w=>(['start','grow'].includes(workStage(q.crop,w))||totalKind(w)==='収穫')&&crops[q.crop].year[w].includes(month));
   const ask=grow.ask&&growing&&(!state||(state.stage==='grow'||seen&&state.stage==='reap')&&grown===null);
@@ -308,6 +318,8 @@ function quickFields(q) {
   if(q.field&&!near.some(n=>same(n,q.field)))near=[...near,q.field];
   return {near:only(near),rest:all.filter(n=>!near.some(x=>same(x,n)))};
 }
+// 日にちや時間が決まっている所から開いたときに、それを上に出す。
+const planHead=q=>q.picked||q.date!==today()?`<p class="plan-for">${icon('calendar',20)}<span>${dayText(q.date)}</span>${q.picked?`<span>${q.at<0?'いつでも':clock(q.at)+'から'}</span>`:''}</p>`:'';
 // 作業を選んだあとの、時間を決める画面。
 function timeStep(q,dates) {
   const field=workField(q.work,q.field);
@@ -340,8 +352,8 @@ function quickHtml(q) {
   const first=post.length&&postFirst(q,post,field,tags);
   // 予定は、作物と作業を先に選び、時間はそのあとの画面で決める。畑は、選ぶ所が2つ以上あるときだけ聞く。この時期でない作業は、押したら出す。
   if(!q.done&&q.work)return timeStep(q,dates);
-  if(!q.done)return `${status}
-    ${q.picked||q.date!==t?`<p class="plan-for">${icon('calendar',20)}<span>${dayText(q.date)}</span>${q.picked?`<span>${q.at<0?'いつでも':clock(q.at)+'から'}</span>`:''}</p>`:''}
+  if(!q.done)return `${status}${q.place?'':planSides(false)}
+    ${planHead(q)}
     ${kinds}
     ${near.length>1||near.length&&!q.field||q.more?spots:''}
     <fieldset><legend>この時期の作業</legend>${tiles(first?[...post,...field]:[...field,...post],true)}</fieldset>
@@ -423,6 +435,7 @@ function bindQuick(q) {
       return q.done?quickSave(q,d.work):same?recordSheet(same,{twice:true}):turn(d.work);
     }
     if('repick' in d)return turn('');
+    if(d.planSide)return d.planSide==='event'&&eventSheet({date:q.date,picked:q.picked,at:q.at,len:q.len,from:q});
     if('putPlan' in d)return quickSave(q,q.work);
     // 作り始めた作物を足して、その作物を選んだ状態で、元の画面に戻る。
     if('cropAdd' in d)return manageCrops(k=>{
@@ -500,6 +513,13 @@ function grownNote(row) {
   if(now<0||now===before)return '';
   const {src,steps}=growViews[row.crop];
   return `<div class="grown" style="--grow:url(${src})"><span class="grow-shot" style="--n:${now}"></span><p>${before<0?'いまの畑の絵です':'畑の絵が進みました'}<b>${growName(steps[now])}</b></p></div>`;
+}
+// 予定を開いたときに見せる、前回のメモ。
+function memoPart(list) {
+  const memo=lastMemo(list);
+  if(!memo)return '';
+  const day=relative(memo.row.date), side=[memo.last?day:'',list[1]?esc(memo.row.work):''].filter(Boolean).join('　');
+  return `<h3>${memo.last?'前回':day}のメモ${side?`　<small>${side}</small>`:''}</h3><p class="record-plan">${esc(memo.row.note.trim())}</p>`;
 }
 // ---- 記録したあとの画面。書いた物は、そのつど保存する。
 let openRecord=null;
@@ -638,15 +658,20 @@ function partners(row) {
 }
 function setPart(row,view) {
   if(row.stock||row.packing)return '';
-  const others=mates(row).filter(r=>r.id!==row.id), on=others.map(r=>r.work), {usual,rest}=partners(row), shown=[...new Set([...usual,...on,...view.off.keys(),...(view.more?rest:row.done||usual.length?[]:rest.slice(0,6))])];
+  const others=mates(row).filter(r=>r.id!==row.id), on=others.map(r=>r.work), {usual,rest}=partners(row), shown=[...new Set([...usual,...on,...view.off.keys(),...view.apart.keys(),...(view.more?rest:row.done||usual.length?[]:rest.slice(0,6))])];
   const detail=r=>[amount(r),r.supply?supplyText(r.supply):'',r.note,r.photos?`写真${r.photos.length}枚`:''].filter(Boolean).join('　')||(totalKind(r.work)?'量を書く':`${supplyWorks[r.work]}を書く`);
   return `<h3>${row.done?'一緒にした作業':'一緒にする作業'}</h3><div class="chips" role="group" aria-label="${row.done?'一緒にした作業':'一緒にする作業'}">${shown.map(w=>
     `<button type="button" data-with="${esc(w)}" aria-pressed="${on.includes(w)}">${on.includes(w)?icon('check',16):''}${esc(w)}</button>`).join('')}${rest.some(w=>!shown.includes(w))?`<button type="button" class="more" data-with-more>${icon('plus',16)}${shown.length?'ほか':'選ぶ'}</button>`:''}</div>
-    ${others.filter(r=>r.note||r.photos||r.done&&(totalKind(r.work)||Object.hasOwn(supplyWorks,r.work))).map(r=>`<button type="button" class="setting mate" data-mate="${r.id}">${workPic(r.work,r.crop)}<span>${esc(r.work)}<small>${esc(detail(r))}</small></span>${icon('right')}</button>`).join('')}`;
+    ${others.filter(r=>r.note||r.photos||r.done&&(totalKind(r.work)||Object.hasOwn(supplyWorks,r.work))).map(r=>`<button type="button" class="setting mate" data-mate="${r.id}">${workPic(r.work,r.crop)}<span>${esc(r.work)}<small>${esc(detail(r))}</small></span>${icon('right')}</button>`).join('')}
+    ${[...view.apart].map(([w,r])=>`<p class="record-plan" role="status">「${esc(w)}${amount(r)?' '+amount(r):''}」は、別の記録に分けました。</p>`).join('')}`;
 }
+// 書いた物のある記録か。外しても消さない。
+const written=r=>!!(r.qty||r.supply||r.note||r.photos);
+const bodyOf=r=>JSON.stringify([r.qty,r.supply&&supplyText(r.supply),r.note,r.photos]);
 // 一緒にした作業を1つ足すか外す。何日も続く予定なら、続く日の全部に入れる。
 function toggleMate(row,work,view,undo) {
   const on=mates(row).some(r=>r.work===work), back=view.off.get(work)||[], off=[], ended=[];
+  view.apart.delete(work);
   let next=entries;
   const put=r=>{next=next.some(x=>x.id===r.id)?next.map(x=>x.id===r.id?r:x):[...next,r]}, keep=r=>{if(!undo.has(r.id))undo.set(r.id,entries.find(x=>x.id===r.id)||null)};
   for(const day of row.done?[row]:runOf(row)){
@@ -654,8 +679,13 @@ function toggleMate(row,work,view,undo) {
     if(on){
       const r=list.find(r=>r.work===work), was=r&&undo.get(r.id);
       if(!r)continue;
-      // ここで終わりにした予定や、別に書いてあった記録は、元の形に戻す。ほかは消し、押し直したら中身ごと戻す。
-      if(was&&bundleKey(was)!==bundleKey(r)){put(was);justDone.delete(r.id);continue}
+      // ここで終わりにした予定や、別に書いてあった記録は、元の形に戻す。書いた物のある記録は、別の1件に分ける。ほかは消し、押し直したら戻す。
+      if(was&&bundleKey(was)!==bundleKey(r)&&bodyOf(was)===bodyOf(r)){put(was);justDone.delete(r.id);continue}
+      if(r.done&&written(r)){
+        const {set:_,...alone}=r;
+        keep(r);put(alone);view.apart.set(work,r);
+        continue;
+      }
       if(!was)keep(r);
       off.push(r);
       next=next.filter(x=>x.id!==r.id);
@@ -678,14 +708,19 @@ function lineTexts(row) {
   const old=stale(row), at=old||row.stock?null:placeOf(row), run=old?[]:runOf(row), others=mates(row).filter(r=>r.id!==row.id).map(r=>r.work);
   return {time:at&&(at.at<0?'いつでも':spanText(at.at,at.len)),run:old?null:run.length>1?`${shortDate(run.at(-1).date)}まで${run.length}日間`:'',set:row.stock||row.packing?null:others.join('・'),note:row.note};
 }
-function recordSheet(row,{fresh=false,undo=new Map(),from=null,twice=false}={}) {
+// off＝この画面で外して消した物（作業→行）。apart＝別の記録に分けた物。
+function recordSheet(row,{fresh=false,undo=new Map(),from=null,twice=false,off=new Map()}={}) {
   const {id,done}=row, kind=done&&totalKind(row.work), what=done&&Object.hasOwn(supplyWorks,row.work)?supplyWorks[row.work]:'', t=today(), startedIn=mode;
-  const now=()=>entries.find(r=>r.id===id), view={more:false,goOn:false,dropped:null,off:new Map(),line:''};
+  const now=()=>entries.find(r=>r.id===id), view={more:false,goOn:false,dropped:null,off,apart:new Map(),line:'',own:false}, counts=new Map();
   const before=[...undo.values()].find(r=>r&&!r.done), goesOn=done&&row.date===t&&!row.stock&&!row.packing;
   const ahead=goesOn||fresh&&done&&restOf(row).length?'<div id="record-next"></div>':'', aheadFirst=!!ahead&&restOf(row).length>0;
   const where=whereText([row]), amounts=kind?lately(logs().filter(r=>r.id!==id&&r.crop===row.crop&&r.qty&&totalKind(r.work)===kind),amount,3):[];
   // 前に使った物は、同じ作物の分から先に並べる。
-  const supplies=what?lately([row,...logs().filter(r=>r.crop===row.crop),...logs()].filter(r=>r.supply&&r.work===row.work),r=>supplyText(r.supply),4).map(r=>r.supply):[];
+  // 肥料は、資材に入れてある物を先に並べ、使った数だけ残りを減らす。
+  const stocked=what===fertWork?goodsList().filter(g=>g.kind==='fert'):[], stockedOf=s=>s&&(stocked.find(g=>g.id===s.use?.id)||stocked.find(g=>plain(g.name)===plain(s.name)));
+  const supplies=what?lately([row,...logs().filter(r=>r.crop===row.crop),...logs()].filter(r=>r.supply&&r.work===row.work&&!stockedOf(r.supply)),r=>supplyText(r.supply),4).map(r=>r.supply):[];
+  // 名前や倍率を自分で書く欄を出すか。
+  view.own=!stocked.length||!!row.supply&&!(stockedOf(row.supply)&&!row.supply.rate&&(!row.supply.amount||useCount(row.supply.amount,stockedOf(row.supply))));
   const stockPart=`<div id="record-stock">${fridgeLine(row)}</div>`, qtyPart=kind?`<div class="record-part"><label for="record-qty">${kind}した量</label><div class="quantity"><input id="record-qty" name="qty" type="text" inputmode="decimal" value="${esc(row.qty)}" maxlength="12" placeholder="例　${row.crop===fridgeCrop?'20':'20.5'}" autocomplete="off">
         <select name="unit" aria-label="数量の単位">${opts(units,row.qty?row.unit:usualUnit(row.crop,row.work))}</select></div>
         ${amounts.length?`<div class="chips" role="group" aria-label="前と同じ量">${amounts.map((r,i)=>`<button type="button" data-same="${i}">${amount(r)}</button>`).join('')}</div>`:''}</div>`:'', intoFridge=keepsHarvest(row);
@@ -699,6 +734,7 @@ function recordSheet(row,{fresh=false,undo=new Map(),from=null,twice=false}={}) 
       <div class="record-head">${workPic(row.work,row.crop)}<div><b id="record-name"></b><p>${relative(row.date)===shortDate(row.date)?'':relative(row.date)+'　'}${md(row.date)}（${dayName(row.date)}）${where?`<span>${where}</span>`:''}</p></div></div>
       ${fresh&&done&&before?`<p class="record-plan">${before.date<row.date?shortDate(before.date)+'の':''}予定を終わりにしました。</p>`:''}
       ${twice?'<p class="record-plan">この予定は、もう入っています。</p>':''}
+      ${done?'':'<div id="record-memo" class="record-part last-memo"></div>'}
       ${aheadFirst?ahead:''}
       ${done?links:`${fresh?'':finish}<div class="plan-lines">${planLine('time','timer','時刻','<div id="record-time" class="record-part time-part"></div>')}${planLine('run','calendar','続ける日数','<div id="record-run" class="record-part run-part"></div>')}${planLine('set','plus','一緒の作業',setBox)}${planLine('note','pen','メモ',memo)}</div>`}
       ${fresh&&done?grownNote(row):''}
@@ -706,12 +742,16 @@ function recordSheet(row,{fresh=false,undo=new Map(),from=null,twice=false}={}) 
       ${done?setBox:''}
       ${intoFridge?'':stockPart}
       ${intoFridge?'':qtyPart}
-      ${what?`<div class="record-part">${row.work==='薬剤散布'?`<div class="supply-top"><h3>${what}</h3><button type="button" class="link" id="record-medic">${icon('search',18)}症状から選ぶ</button></div>`:`<h3>${what}</h3>`}<div class="chips" role="group" aria-label="前に${what}">${supplies.map((s,i)=>`<button type="button" data-supply-pick="${i}" aria-pressed="false">${esc(supplyText(s))}</button>`).join('')}
+      ${what?`<div class="record-part">${row.work==='薬剤散布'?`<div class="supply-top"><h3>${what}</h3><button type="button" class="link" id="record-medic">${icon('search',18)}症状から選ぶ</button></div>`:`<h3>${what}</h3>`}<div class="chips" role="group" aria-label="${stocked.length?what:'前に'+what}">${stocked.map(g=>`<button type="button" data-goods-use="${g.id}">${esc(g.name)}<span class="nowrap"></span></button>`).join('')}${supplies.map((s,i)=>`<button type="button" data-supply-pick="${i}" aria-pressed="false">${esc(supplyText(s))}</button>`).join('')}
 </div>
-        <label class="supply-name">名前<input name="supply" maxlength="40" value="${esc(row.supply?.name||'')}" placeholder="${what.slice(3)}の名前" list="record-supplies" autocomplete="off"></label>
+        ${stocked.length?`<div id="supply-goods"><div class="fridge-count"><button type="button" class="outline" data-goods-step="-1" aria-label="1つ減らす">${icon('minus',26)}</button>
+          <input name="goods-count" type="text" inputmode="decimal" maxlength="10" placeholder="0" autocomplete="off" aria-label="使った数">
+          <button type="button" class="outline" data-goods-step="1" aria-label="1つ増やす">${icon('plus',26)}</button><b></b></div></div><p id="supply-left" role="status"></p>`:''}
+        <div id="supply-own"><label class="supply-name">名前<input name="supply" maxlength="40" value="${esc(row.supply?.name||'')}" placeholder="${what.slice(3)}の名前" list="record-supplies" autocomplete="off"></label>
         <datalist id="record-supplies">${opts([...new Set(logs().filter(r=>r.supply&&r.work===row.work).map(r=>r.supply.name))],'')}</datalist>
         <div class="editor-row"><label>倍率<input name="rate" maxlength="20" value="${esc(row.supply?.rate||'')}" placeholder="例　1000倍" autocomplete="off"></label>
-          <label>使った量<input name="used" maxlength="20" value="${esc(row.supply?.amount||'')}" placeholder="例　100L" autocomplete="off"></label></div>
+          <label>使った量<input name="used" maxlength="20" value="${esc(row.supply?.amount||'')}" placeholder="例　100L" autocomplete="off"></label></div></div>
+        ${stocked.length?'<button type="button" class="link" id="supply-other">ほかの肥料を書く</button>':''}
         <p id="supply-note" role="status"></p></div>`:''}
       ${done?photoField(row.photos,'写真'):''}
       ${done?memo:links}
@@ -727,6 +767,7 @@ function recordSheet(row,{fresh=false,undo=new Map(),from=null,twice=false}={}) 
     $('#record-name').innerHTML=`${cropLabel(r.crop)}の${workLabels(mates(r))}`;
     $('#record-set').innerHTML=setPart(r,view);
     if(!done){
+      $('#record-memo').innerHTML=memoPart(mates(r));
       $('#record-run').innerHTML=runPart(r,fresh);$('#record-time').innerHTML=timePart(r);
       const texts=lineTexts(r), none={run:'この日だけ',set:'なし',note:'なし'};
       for(const b of form.querySelectorAll('[data-line]')){
@@ -740,11 +781,18 @@ function recordSheet(row,{fresh=false,undo=new Map(),from=null,twice=false}={}) 
     readyDrums(form,n=>pickTime({at:n}));
   };
   const label=()=>photoLabel(now()||row);
-  openRecord={id,form,dirty:false,timer:0,seen:snapshot,stock:stockLinked(row)?row.stock:null};
+  openRecord={id,form,off,undo,dirty:false,timer:0,seen:snapshot,stock:stockLinked(row)?row.stock:null};
   // 閉じたあとに届く「入力が変わった」は、もう保存してあるので受けない。
-  const touched=()=>{if(openRecord?.form!==form)return;openRecord.dirty=true;clearTimeout(openRecord.timer);openRecord.timer=setTimeout(()=>saveRecord(false),500)};
+  const touched=()=>{if(openRecord?.form!==form)return;openRecord.dirty=true;clearTimeout(openRecord.timer);openRecord.timer=setTimeout(()=>{if(openRecord?.form!==form)return;saveRecord(false);if(what)mark(true)},500)};
   const typed=['qty','note','supply','rate','used'];
-  form.addEventListener('input',e=>{if(typed.includes(e.target.name))touched()});
+  form.addEventListener('input',e=>{
+    if(typed.includes(e.target.name))touched();
+    const n=e.target.name==='goods-count'?readLeft(e.target.value):null;
+    if(n!==null){setUse(stockedOf(now()?.supply),n);touched()}
+  });
+  // 使った肥料と数。書く欄にも同じ物を入れておき、保存は1か所でする。
+  const setUse=(g,n)=>{if(g){if(n)counts.set(g.id,n);f.supply.value=g.name;f.rate.value='';f.used.value=n?n+g.unit:''}};
+  const putSupply=(s={name:'',rate:'',amount:''})=>{f.supply.value=s.name;f.rate.value=s.rate;f.used.value=s.amount;touched();saveRecord(true);mark()};
   const pickTime=change=>{const r=now();if(r&&!photosWaiting(form)&&setTime(r,change,undo)){render();draw()}};
   draw();
   const setDays=n=>{
@@ -761,6 +809,11 @@ function recordSheet(row,{fresh=false,undo=new Map(),from=null,twice=false}={}) 
     if(name==='run-end'){const r=now(), first=done?restOf(r)[0]:r;if(first&&value)setDays(runLength(dueDay(first),value));return}
     if(name==='run-days')return setDays(+value);
     if(name==='plan-long')return pickTime({len:+value});
+    if(name==='goods-count'){
+      saveRecord(true);mark();
+      if(readLeft(value)===null)notice('使った数は、0から999999までの数字で入れてください。');
+      return;
+    }
     if(![...typed,'unit'].includes(name))return;
     if(name==='supply'&&!f.rate.value&&!f.used.value){
       const last=usedBefore(row.crop,row.work,f.supply.value,id)[0]?.supply;
@@ -777,9 +830,20 @@ function recordSheet(row,{fresh=false,undo=new Map(),from=null,twice=false}={}) 
   if(done)bindPhotos(form,label,()=>keepDraft({form:'record',id}),()=>{
     if(mode===startedIn&&putPhotos(id,photosOf(form))&&!dialog.open)render();
   });
-  const mark=()=>{
+  // typing＝まだ書いている途中。残りの表示だけ直し、欄の数は書き替えない。
+  const mark=typing=>{
     const s=now()?.supply;
     form.querySelectorAll('[data-supply-pick]').forEach((b,i)=>b.setAttribute('aria-pressed',!!s&&supplyText(s)===supplyText(supplies[i])));
+    if(stocked.length){
+      const g=stockedOf(s), count=f['goods-count'];
+      for(const b of form.querySelectorAll('[data-goods-use]')){
+        const x=goodsOf(b.dataset.goodsUse);
+        b.setAttribute('aria-pressed',x===g);b.querySelector('span').textContent='残り'+goodsText(x,Math.max(0,leftWithout(x,id)));
+      }
+      $('#supply-own').hidden=!view.own;$('#supply-other').hidden=view.own;$('#supply-goods').hidden=view.own||!g;
+      if(g){if(!typing)count.value=useCount(s.amount,g)||'';$('#supply-goods b').textContent=g.unit}
+      $('#supply-left').innerHTML=g?useText(g,now()):'';
+    }
     $('#supply-note').textContent=s?usedText(row.crop,row.work,s.name,row.date,id):'';
   };
   if(what)mark();
@@ -802,23 +866,35 @@ function recordSheet(row,{fresh=false,undo=new Map(),from=null,twice=false}={}) 
       if(d.next)changeNext(now(),d.next,view,undo);else toggleMate(now(),d.with,view,undo);
       render();return draw();
     }
-    if(d.mate){const r=entries.find(x=>x.id===d.mate);if(r&&!photosWaiting(form))recordSheet(r,{fresh,undo,from});return}
+    if(d.mate){const r=entries.find(x=>x.id===d.mate);if(r&&!photosWaiting(form))recordSheet(r,{fresh,undo,from,off});return}
     if(d?.same){
       f.qty.value=amounts[d.same].qty;f.unit.value=amounts[d.same].unit;
       touched();saveRecord(true);
     }
     if(d?.supplyPick){
       const s=supplies[d.supplyPick], old=now()?.supply, off=old&&supplyText(old)===supplyText(s);
-      f.supply.value=off?'':s.name;f.rate.value=off?'':s.rate;f.used.value=off?'':s.amount;
-      touched();saveRecord(true);mark();
+      view.own=!stocked.length||!off;
+      putSupply(off?undefined:s);
+    }
+    // 資材に入れてある肥料。はじめの数は、前に同じ作業で使った数。
+    if(d.goodsUse){
+      const g=goodsOf(d.goodsUse), s=now().supply, off=!view.own&&stockedOf(s)===g;
+      const n=counts.get(g.id)||useCount(usedBefore(row.crop,row.work,g.name,id)[0]?.supply.amount||'',g)||1;
+      view.own=false;
+      putSupply(off?undefined:{name:g.name,rate:'',amount:n+g.unit});
+    }
+    if(d.goodsStep){
+      const g=stockedOf(now().supply), n=Math.min(999999,Math.max(0,tenth((readLeft(f['goods-count'].value)||0)+ +d.goodsStep)));
+      if(!g)return;
+      setUse(g,n);touched();saveRecord(true);mark();
     }
   });
   const go=(button,fn)=>{const b=$(button);if(b)b.onclick=()=>{if(!photosWaiting(form)&&now())fn(now())}};
+  go('#supply-other',()=>{view.own=true;putSupply();f.supply.focus()});
   go('#record-edit',r=>r.stock?fridgeForm(r.work,r):compose({row:r}));
   go('#record-medic',r=>openMedic({crop:r.crop,field:r.field,date:r.date,fill:s=>{
     if(!form.isConnected)return;
-    f.supply.value=s.name;f.rate.value=s.rate;f.used.value=s.amount;
-    touched();saveRecord(true);mark();
+    putSupply(s);
   }}));
   go('#record-done',finishPlan);
   go('#record-tomorrow',r=>movePlan(r,addDays(t,1),'明日の予定にしました'));
@@ -840,14 +916,14 @@ function recordSheet(row,{fresh=false,undo=new Map(),from=null,twice=false}={}) 
     if(r.stock)return r.stock.dir==='check'?fridgeCheck():fridgeForm(r.work);
     const list=mates(r), set=list.length>1?identifier():'', undo=new Map();
     let next=entries, first=null;
-    for(const {photos,set:_,stored,at,len,slot,...m} of list){
+    for(const {photos,set:_,stored,at,len,slot,ended,...m} of list){
       const again={...m,id:identifier(),date:t,qty:'',note:'',updated:Date.now(),...(set?{set}:{})}, plan=planFor(again)||null, made=closing(plan,again);
       next=plan?next.map(x=>x.id===plan.id?made:x):[...next,made];
       undo.set(made.id,plan);
       if(m.id===id)first=made;
     }
     if(!save(next))return;
-    [...undo.values()].forEach(finished);render();recordSheet(first,{fresh:true,undo});
+    [...undo.values()].forEach(finished);render();recordSheet(entries.find(x=>x.id===first.id),{fresh:true,undo});
   });
   go('#record-undo',r=>{
     // ここで足した物・消した物も、まとめて元に戻す。
@@ -869,7 +945,7 @@ function saveRecord(loud) {
   const f=o.form.elements, row=entries.find(r=>r.id===o.id);
   if(!row)return true;
   const qty=f.qty?readQty(f.qty.value):'', s=f.supply?readSupply(f.supply.value,f.rate.value,f.used.value):null, nameless=s&&!s.name&&!!(s.rate||s.amount);
-  const change={note:f.note.value.trim(),...(f.qty&&qty!==null?{qty,unit:f.unit.value}:{}),...(s&&!nameless?{supply:s.name?s:undefined}:{}),
+  const change={note:f.note.value.trim(),...(f.qty&&qty!==null?{qty,unit:f.unit.value}:{}),...(s&&!nameless?{supply:s.name?linkGoods(row.work,s,row.supply):undefined}:{}),
     // 単位まで変えたとき（3コンテナ → 12箱）は、冷蔵庫から出した数は元のまま。
     ...(o.stock&&qty?{stock:{...o.stock,...(f.unit.value===o.stock.unit?{qty}:{})}}:{})};
   if(Object.entries(change).some(([k,v])=>JSON.stringify(row[k])!==JSON.stringify(v))&&!patchEntry(o.id,change))return false;
@@ -888,5 +964,10 @@ function closeRecord() {
   openRecord=null;
   // 変わっていないのに描き直すと、閉じてすぐ押したボタンが届かない。
   if(snapshot!==o.seen)render();
+  // 前から入っていた物を外したときは、閉じたあとでも戻せるようにする。
+  const gone=[...o.off.values()].flat().filter(r=>o.undo.get(r.id)&&!entries.some(x=>x.id===r.id));
+  if(ok&&gone.length)notice(`「${[...new Set(gone.map(r=>r.work))].join('・')}」${gone[0].done?'の記録':'の予定'}を消しました`,'元に戻す',()=>{
+    if(mode===startedIn&&!gone.some(r=>!cropKeys.includes(r.crop)||entries.some(x=>x.id===r.id))&&save([...entries,...gone])){render();notice('元に戻しました')}
+  });
   if(!ok&&entries.some(r=>r.id===o.id))notice(o.problem||'保存できていない物があります','入れ直す',()=>{const row=entries.find(r=>r.id===o.id);if(row&&mode===startedIn){recordSheet(row);$('#record-qty,#record [name=supply]')?.focus()}});
 }

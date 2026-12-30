@@ -1,16 +1,16 @@
 'use strict';
 
 // いま作っている作物。ここに入れた物だけが、作物を選ぶ所（予定・記録・ホーム・タイマーなど）に並ぶ。
-// 米とキウイは毎年同じ所で作るので、作り終えても畑の作物は残す。ほかの作物は、畑を空ける。
-const sameSpot=new Set(['kiwi','rice']);
+// 米と木は毎年同じ所で作るので、作り終えても畑の作物は残す。ほかの作物は、畑を空ける。
+const sameSpot=k=>k==='rice'||k==='kiwi'||!!crops[k]?.tree;
 // add＝足している途中の作物（{}＝まだ選んでいない）。back＝ほかの画面から足しに来たときの、戻り方。
 let cropView=null;
-const cropFields=k=>{const own=places.filter(p=>p.kind==='field'&&placeFixed(p)===k).map(p=>p.name);return own.length?own:usualFields(k).filter((n,i,all)=>all.indexOf(n)===i)};
+const cropFields=k=>{const own=places.filter(p=>p.kind==='field'&&placeFixed(p)===k).map(p=>p.name);return own.length?own:(crops[k].tree?fields(k):usualFields(k)).filter((n,i,all)=>all.indexOf(n)===i)};
 function cropNow(k) {
   const {grow}=crops[k], fields=cropFields(k), t=today(), s=grow?fields.map(n=>fieldState(k,n,t)).find(Boolean):null;
   const days=s&&s.days!==null&&s.days!==undefined?s.days:null;
   return {where:fields.slice(0,3).join('・')+(fields.length>3?`　ほか${fields.length-3}か所`:''),
-    text:!s?'':s.stage==='reap'?'収穫中':s.stage==='prep'?grow.idle||'植える前の準備':days===null?'':days?`${grow.start}から${days}日`:`今日${grow.start}`};
+    text:crops[k].tree?s?.stage==='reap'?'収穫中':growName(growViews[k].steps[growStep(k,null,t,fields[0]||'')]):!s?'':s.stage==='reap'?'収穫中':s.stage==='prep'?grow.idle||'植える前の準備':days===null?'':days?`${grow.start}から${days}日`:`今日${grow.start}`};
 }
 // back(作物)＝足したあとに戻る画面。field＝はじめから選んでおく畑。
 function manageCrops(back=null,field='') {
@@ -41,7 +41,7 @@ function cropAdd() {
   const kinds=[['前に足した野菜',rest.filter(k=>isGarden(k)&&!standardCrops[k])],...vegKinds.map(([name,keys])=>[name,keys.filter(k=>rest.includes(k))])].filter(([,keys])=>keys.length);
   const fold=(name,label,mark,inside)=>`<button type="button" class="kind-row" data-now-kind="${name}" aria-expanded="${kind===name}"><span>${label}</span>${icon(mark,20)}</button>${kind===name?inside:''}`;
   return `${main.length?`<h3>出荷する作物</h3><div class="pick-crops">${main.map(cropPick).join('')}</div>`:''}
-    <h3>家庭菜園の野菜</h3>${kinds.map(([name,keys])=>fold(name,name,'right',`<div class="pick-crops">${keys.map(cropPick).join('')}</div>`)).join('')}
+    <h3>家庭菜園</h3>${kinds.map(([name,keys])=>fold(name,name,'right',`<div class="pick-crops">${keys.map(cropPick).join('')}</div>`)).join('')}
     ${fold('own','ほかの作物の名前を入れる','pen',`<form class="own-crop"><input name="own" maxlength="16" placeholder="例　モロヘイヤ" aria-label="作物の名前" autocomplete="off">
       <div class="segmented wide">${[['garden','家庭菜園'],['main','出荷する作物']].map(([v,label],i)=>`<label><input type="radio" name="group" value="${v}" ${i?'':'checked'}><span>${label}</span></label>`).join('')}</div>
       <button type="submit" class="outline">この作物を足す</button></form>`)}`;
@@ -76,7 +76,8 @@ function ownCrop(form) {
 }
 function pickCrop(k) {
   const p=fieldPlace(cropView.field), here=p&&!placeFixed(p)&&(!p.use||p.use==='garden'&&isGarden(k));
-  cropView.add={crop:k,field:here?p.name:isGarden(k)&&places.find(x=>x.use==='garden')?.name||''};
+  // 木は庭や鉢に植えてあることが多いので、畑は選んでおかない。
+  cropView.add={crop:k,field:here?p.name:isGarden(k)&&!crops[k]?.tree&&places.find(x=>x.use==='garden')?.name||''};
 }
 function cropSave() {
   const {crop,name,group,field,date}=cropView.add, {back}=cropView, p=fieldPlace(field);
@@ -90,7 +91,7 @@ function cropSave() {
   drawCrops(true);
 }
 function cropEnd(k) {
-  const active=[...activeCrops], before=places, held=!sameSpot.has(k)&&places.some(p=>p.crop===k);
+  const active=[...activeCrops], before=places, held=!sameSpot(k)&&places.some(p=>p.crop===k);
   if(!save(entries,buildBoard({...board,active:active.filter(x=>x!==k)})))return;
   if(held)savePlaces(places.map(p=>p.crop===k?{...p,crop:''}:p));
   render();

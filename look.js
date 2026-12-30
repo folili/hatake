@@ -14,6 +14,8 @@ const vegYear=Object.fromEntries(`negi:444550123344:6,7,8,10,12,5 carrot:4455555
   gobo:445012333344:4,5,6,8,11,3 kabu:555134550244:9,10,10,10,11,8 ninniku:222344555012:10,11,1,4,5,9 okra:555502344455:5,5,6,7,8,4 ichigo:112344555001:10,1,3,4,5,9 komatsuna:550145550344:9,9,10,10,10,8
   shungiku:555034550344:9,9,10,10,10,8 nira:333444444433:6,7,9,1,4,5`.split(/\s+/).map(s=>s.split(':')).map(([k,year,months])=>[k,{year:[...year].map(Number),months:months.split(',').map(Number)}]));
 // 家庭菜園は、いろいろな野菜が並ぶので、季節で選ぶ。
+// 庭の木は植え替えないので、生育の絵の月をそのまま使う。植える前の姿は無い。
+for(const k of treeCrops){const {steps}=growViews[k];vegYear[k]={year:Array.from({length:12},(_,m)=>treeMonth(steps,m+1)),months:steps.map(s=>s.from)}}
 const gardenYear=[['春',4],['初夏',6],['夏',8],['秋',10],['冬',1]], gardenNow=month=>[4,4,0,0,1,1,2,2,3,3,3,4][month-1];
 // 中を見られる作物。決めた作物、家庭菜園、どちらも無ければ最後に記録した作物。ハウスは野菜だけ。
 function walkCrop(p) {
@@ -23,14 +25,14 @@ function walkCrop(p) {
 const walkable=p=>p?.kind==='field'&&!!p.shape&&!!walkCrop(p);
 const walkLand=p=>p.house?'ハウス':walkCrop(p)==='rice'?'田んぼ':'畑';
 // 1年の見た目。田んぼと野菜は、次に植えるまでの間も長いので、1つ足す。
-const walkSteps=crop=>crop==='garden'?gardenYear.map(([name])=>({name})):crop==='kiwi'?growViews.kiwi.steps:[...growViews[crop].steps,crop==='rice'?{name:'刈ったあと',bare:true,tilled:'田起こしのあと'}:{name:'植える前',bare:true,tilled:'耕したあと'}];
+const walkSteps=crop=>crop==='garden'?gardenYear.map(([name])=>({name})):crop==='kiwi'||crops[crop].tree?growViews[crop].steps:[...growViews[crop].steps,crop==='rice'?{name:'刈ったあと',bare:true,tilled:'田起こしのあと'}:{name:'植える前',bare:true,tilled:'耕したあと'}];
 const walkName=(step,state)=>!step.bare?growName(step):state?.flooded?'代かきのあと':state?.ready?state.mulch?'マルチを張ったあと':'うねを立てたあと':state?.tilled?step.tilled:step.name;
 // いまの季節。記録が無ければ、このあたりの米作りの時期で決める。
 function walkNow(p,crop=walkCrop(p)) {
   const t=today(), month=+t.slice(5,7);
   if(crop==='garden')return gardenNow(month);
   const state=fieldState(crop,p.name,t), n=growStep(crop,state,t,p.name);
-  if(crop==='kiwi')return Math.max(0,n);
+  if(crop==='kiwi'||crops[crop].tree)return Math.max(0,n);
   if(state?.marked>=0)return n>=0?n:5;
   if(crop!=='rice') {
     if(n>=0)return n;
@@ -47,8 +49,11 @@ function walkParts(p,crop=walkCrop(p)) {
   let list=[crop];
   if(crop==='garden') {
     list=[...new Set(logs().filter(r=>inPlace(r,p)&&r.date<=today()&&daysFrom(r.date,today())<=365&&Object.hasOwn(vegYear,r.crop)).map(r=>r.crop))];
-    if(!list.length)list=activeCrops.filter(k=>isGarden(k)&&Object.hasOwn(vegYear,k));
+    // 木は、庭や鉢にあることも多いので、ここで記録したときだけ並べる。
+    if(!list.length)list=activeCrops.filter(k=>isGarden(k)&&!crops[k].tree&&Object.hasOwn(vegYear,k));
     list=[...new Set([...list,...Object.keys(vegYear).filter(k=>isGarden(k)&&seenGrowth(k,p.name,today()))])];
+    // 配置した木は、その場所に立てるので、うねの区画には並べない。
+    if(placeTrees(p).length)list=list.filter(k=>!crops[k].tree);
     if(!list.length)list=['hakusai','daikon','potato'];
   }
   return list.map(k=>({crop:k,now:walkNow(p,k),state:vegState(p,k),year:vegYear[k].year,steps:gardenYear.map(([,m])=>vegYear[k].year[m-1])})).sort((a,b)=>(a.now===5)-(b.now===5)).slice(0,5);
@@ -66,13 +71,15 @@ function loadWalk() {
 function vegState(p,crop) {
   const rows=logs().filter(r=>r.crop===crop&&inPlace(r,p)&&r.date<=today()), date=(...works)=>rows.find(r=>works.includes(r.work)&&daysFrom(r.date,today())<=crops[crop].grow.last+60)?.date||'';
   const state=fieldState(crop,p.name,today()), did=(...works)=>state?.stage==='prep'&&state.cycle.some(r=>works.includes(r.work)), sheet=date('マルチ張り');
-  return {ready:did('うね立て','マルチ張り','溝切り'),tilled:did('耕うん','土づくり','元肥'),mulch:!!sheet&&sheet>date('マルチはぎ')&&sheet>=date('片づけ'),reaped:state?.stage==='reap'&&state.rested<=45};
+  return {ready:did('うね立て','マルチ張り','溝切り'),tilled:did('耕うん','土づくり','元肥'),mulch:!!sheet&&sheet>date('マルチはぎ')&&sheet>=date('片づけ'),reaped:state?.stage==='reap'&&state.rested<=(crops[crop].tree?90:45),...(crops[crop].tree&&placeTrees(p).length?{placed:true}:{})};
 }
+// 様子のメモから決まる見た目。
+function walkSigns(p) {const seen=signsOf(p), on=k=>seen.some(s=>s.kind===k);return {weedy:on('weed'),dry:on('dry'),wet:on('wet'),sick:on('sick')}}
 // 記録から決まる見た目。キウイは剪定・落ちた枝・とり入れ、田んぼは水・耕した土・刈ったばかりのわら。
 function walkState(p,crop=walkCrop(p)) {
   const rows=logs().filter(r=>r.crop===crop&&inPlace(r,p)&&r.date<=today()), last=(days,...works)=>rows.find(r=>works.includes(r.work)&&daysFrom(r.date,today())<=days);
   // 様子のメモ。雑草・乾き・水たまり・病気は、景色にも出す。
-  const seen=signsOf(p), on=k=>seen.some(s=>s.kind===k), signs={weedy:on('weed'),dry:on('dry'),wet:on('wet'),sick:on('sick')};
+  const signs=walkSigns(p);
   if(crop==='garden')return signs;
   if(Object.hasOwn(vegYear,crop))return {...vegState(p,crop),...signs};
   if(crop==='rice') {
@@ -97,9 +104,9 @@ function walkPlan(p) {
   const drawn=q=>placeFixed(q)==='kiwi'||crop==='rice'&&placeFixed(q)==='rice';
   // すぐそばの野菜の畑は、うねと株まで描く。
   const veg=q=>walkCrop(q)==='garden'||Object.hasOwn(vegYear,walkCrop(q)), gap=r=>Math.min(...r.flatMap(a=>own.map(b=>Math.hypot(a[0]-b[0],a[1]-b[1]))));
-  return {crop,m,back:([x,y])=>[lat+y/110540,lon+x/k],field:{name:p.name,ring:own,house:!!p.house,look:p.look},soil:placesSoil,things:walkThings(m,r=>r.some(q=>Math.hypot(...q)<90)),
+  return {crop,m,back:([x,y])=>[lat+y/110540,lon+x/k],field:{name:p.name,ring:own,house:!!p.house,look:p.look,trees:treesIn3d(p,m),vines:vinesIn3d(p,m)},soil:placesSoil,things:walkThings(m,r=>r.some(q=>Math.hypot(...q)<90)),
     ...crop==='garden'?{parts:walkParts(p),months:gardenYear.map(([,month])=>month)}:Object.hasOwn(vegYear,crop)?{months:vegYear[crop].months}:{},
-    vegs:near.filter(q=>q.shape&&!house(q)&&veg(q)).map(q=>({q,ring:ring(q.shape)})).filter(f=>gap(f.ring)<40).sort((a,b)=>gap(a.ring)-gap(b.ring)).slice(0,3).map(f=>({ring:f.ring,parts:walkParts(f.q)})),
+    vegs:near.filter(q=>q.shape&&!house(q)&&veg(q)).map(q=>({q,ring:ring(q.shape)})).filter(f=>gap(f.ring)<40).sort((a,b)=>gap(a.ring)-gap(b.ring)).slice(0,3).map(f=>({ring:f.ring,parts:walkParts(f.q),trees:treesIn3d(f.q,m)})),
     next:near.filter(walkable).map(q=>({place:q,name:q.name,ring:ring(q.shape)})),
     kiwis:near.filter(q=>q.shape&&!house(q)&&placeFixed(q)==='kiwi').map(q=>ring(q.shape)),
     kiwiLooks:near.filter(q=>q.shape&&!house(q)&&placeFixed(q)==='kiwi').map(q=>q.look),

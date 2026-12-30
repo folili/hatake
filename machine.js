@@ -104,13 +104,7 @@ function machineCard(m) {
   return `<button type="button" class="machine-card ${due?.near?'near':''}" data-machine="${m.id}">${machinePic(m)}<span><b>${esc(m.name)}</b>${lines.filter(Boolean).map(s=>`<small>${esc(s)}</small>`).join('')}</span></button>`;
 }
 const machineGrid=()=>`<div class="machine-grid">${machines.map(machineCard).join('')}</div>`;
-// ホームの小さい札。
 const machineTrouble=()=>machineBroken?'<section class="panel machine-panel"><p class="map-note">農機具の記録を読み込めませんでした。畑の記録はそのまま使えます。</p></section>':'';
-function machineTile() {
-  if(machineBroken)return '';
-  const near=machineDues().filter(x=>x.near).length;
-  return homeTile('農機具',near?`整備が近い ${near}件`:machines.length?'整備の記録':'整備の時期',icon('wrench',26),'data-page="machines"',near?'machine near':'machine');
-}
 // 時期が近い物だけ、ホームのいちばん上で知らせる。今日の分は「今日の作業」に出すので、ここには出さない。
 function machineAlert() {
   const near=machineDues().filter(x=>x.near&&!(x.d.date&&x.d.date<=today()));
@@ -135,7 +129,7 @@ function machineScreen() {
     if(!years.has(y))years.set(y,[]);
     years.get(y).push(r);
   }
-  return `<button class="link back-link" data-page="home">${icon('left',18)}ホーム</button>
+  return `<button class="link back-link" data-page="gears">${icon('left',18)}道具を管理する</button>
     ${titleRow('農機具',`<button class="outline" data-machine-new>${icon('plus',18)}農機具を足す</button>`)}
     ${machines.length?`<section class="panel machine-panel all">${machineGrid()}</section>
     ${dues.length?`<section class="panel month-panel"><div class="panel-top"><h2>${icon('calendar',23)}次の時期</h2></div>${dues.map(x=>dueRow(x)).join('')}</section>`:''}

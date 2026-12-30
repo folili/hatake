@@ -9,7 +9,7 @@ const canKeep=matchMedia('(pointer:coarse)').matches;
 
 function backupData() {
   return {type:'hatake-v1',made:Date.now(),mode,entries,board,...(placesBroken?{}:{places:{list:places,around:placesAround,credit:placesCredit,roads:placesRoads,built:placesBuilt,things:placesThings,soil:placesSoil}}),
-    ...(machineBroken?{}:{machines:{list:machines,logs:machineLogs}}),...(signBroken?{}:{signs}),...(drugShelf().length?{drugs:drugShelf()}:{}),...(weatherPlace?{weather:weatherPlace}:{})};
+    ...(machineBroken?{}:{machines:{list:machines,logs:machineLogs}}),...(signBroken?{}:{signs}),...(orchards.length?{orchards}:{}),...(events.length?{events}:{}),...(gears.length?{gears}:{}),...(goods.length?{goods}:{}),...(loans.length?{loans}:{}),...(drugShelf().length?{drugs:drugShelf()}:{}),...(weatherPlace?{weather:weatherPlace}:{})};
 }
 // 前と中身が同じかを見るための番号。
 function backupMark() {
@@ -145,14 +145,14 @@ async function restoreFrom(files) {
   if(data.mode!==mode&&!moving) {notice(`このファイルは「${data.mode==='own'?'自分の畑':'お試し'}」用です。先に切り替えてください。`);return}
   const restored=buildBoard(data.board===undefined?board:data.board);
   const replacement=validated(data.entries,restored.keys);
-  const map=data.places===undefined?null:checkPlaces(data.places), tools=data.machines===undefined?null:checkMachines(data.machines), seen=data.signs===undefined?null:checkSigns(data.signs), shelf=data.drugs===undefined?null:checkShelf(data.drugs), region=data.weather===undefined||weatherPlace?null:checkWeatherPlace(data.weather);
+  const map=data.places===undefined?null:checkPlaces(data.places), tools=data.machines===undefined?null:checkMachines(data.machines), seen=data.signs===undefined?null:checkSigns(data.signs), grove=data.orchards===undefined?null:checkOrchards(data.orchards), happen=data.events===undefined?null:checkEvents(data.events), counts=data.gears===undefined?null:checkGears(data.gears), stuff=data.goods===undefined?null:checkGoods(data.goods), lent=data.loans===undefined?null:checkLoans(data.loans), shelf=data.drugs===undefined?null:checkShelf(data.drugs), region=data.weather===undefined||weatherPlace?null:checkWeatherPlace(data.weather);
   const used=new Set([replacement,tools?.list||[],tools?.logs||[]].flat().flatMap(r=>r.photos||[])), found=new Map();
   for(const {shots} of packs)for(const s of shots)if(used.has(s.id)&&!found.has(s.id))found.set(s.id,s);
   const here=new Set(await photoWork('readonly',photos=>photos.getAllKeys()).catch(()=>[])), shots=[...found.values()], lost=[...used].filter(id=>!found.has(id)&&!here.has(id)).length;
   if(timerDraft&&!restored.keys.includes(timerDraft.crop)&&timerInProgress(timerDraft)){
     notice('入力中の箱詰めを保存してから復元してください。');return;
   }
-  confirmSheet('バックアップから復元',`${data.made?`${md(dateKey(new Date(made)))}のバックアップです。`:''}${moving?`自分の畑に切り替えて、記録${replacement.length}件を入れます。`:`今の${entries.length}件をファイルの${replacement.length}件に置き換えます。`}${data.board?'作物の表示も復元します。':''}${map?'畑の地図も復元します。':''}${tools&&(tools.list.length||machines.length)&&!(moving&&!tools.list.length)?`農機具は${tools.list.length}台になります。`:''}${shots.length?`写真${shots.length}枚も入れます。`:''}${lost?`写真${lost}枚は、このファイルに入っていません。前に送ったファイルも一緒に選ぶと戻せます。`:''}${moving?'':'元には戻せません。'}`,moving?'復元する':'置き換える',async()=>{
+  confirmSheet('バックアップから復元',`${data.made?`${md(dateKey(new Date(made)))}のバックアップです。`:''}${moving?`自分の畑に切り替えて、記録${replacement.length}件を入れます。`:`今の${entries.length}件をファイルの${replacement.length}件に置き換えます。`}${data.board?'作物の表示も復元します。':''}${map?'畑の地図も復元します。':''}${happen?.length?`行事・用事${happen.length}件も復元します。`:''}${counts?.length?`道具${counts.length}つの数も復元します。`:''}${stuff?.length?`資材${stuff.length}つの残りも復元します。`:''}${lent?.length?`貸し借り${lent.length}件も復元します。`:''}${tools&&(tools.list.length||machines.length)&&!(moving&&!tools.list.length)?`農機具は${tools.list.length}台になります。`:''}${shots.length?`写真${shots.length}枚も入れます。`:''}${lost?`写真${lost}枚は、このファイルに入っていません。前に送ったファイルも一緒に選ぶと戻せます。`:''}${moving?'':'元には戻せません。'}`,moving?'復元する':'置き換える',async()=>{
     const button=$('#confirm'), label=button.textContent;
     if(shots.length){
       // 写真を先に入れる。途中でだめになっても、今の記録はそのまま残る。
@@ -172,6 +172,11 @@ async function restoreFrom(files) {
     if(map&&!placesBroken){const {roads,things}=data.places;savePlaces(map.list,map.around,map.credit,roads&&map.roads,roads&&map.built,things&&map.things,things&&map.soil)}
     if(tools&&!machineBroken)saveMachines(tools.list,tools.logs);
     if(seen&&!signBroken)saveSigns(seen);
+    if(grove&&!orchardBroken)saveOrchards(grove);
+    if(happen&&!eventBroken)saveEvents(happen);
+    if(counts&&!gearBroken)saveGears(counts);
+    if(stuff&&!goodsBroken)saveGoods(stuff);
+    if(lent&&!loanBroken)saveLoans(lent);
     if(shelf)saveShelf(shelf);
     if(region)setWeatherPlace(region);
     if(timerDraft&&!cropKeys.includes(timerDraft.crop)){timerDraft=null;writeTimer()}

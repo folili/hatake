@@ -5,8 +5,8 @@ let places=[], placesAround=[], placesCredit='', placesRoads=[], placesBuilt=[],
 const placesKey=()=>storageKey+'places.'+mode;
 const mapWidth=360, smallest=58;
 const gardenColor='#cfc3e4';
-const mapColors={negi:'#a5cd90',kiwi:'#c0cd7c',carrot:'#f1b384',onion:'#ecce83',rice:'#a5d3d8',other:'#a3cfb8',none:'#d3dabd'};
-const cropColor=crop=>!crop?mapColors.none:isGarden(crop)?gardenColor:mapColors[crop]||mapColors.other;
+const mapColors={negi:'#a5cd90',kiwi:'#c0cd7c',carrot:'#f1b384',onion:'#ecce83',rice:'#a5d3d8',tree:'#dcc8a2',other:'#a3cfb8',none:'#d3dabd'};
+const cropColor=crop=>!crop?mapColors.none:crops[crop]?.tree?mapColors.tree:isGarden(crop)?gardenColor:mapColors[crop]||mapColors.other;
 // 家庭菜園の畑は、何種類もの野菜を一緒に作る所。
 const gardenUse=['家庭菜園',gardenColor];
 // ハウスは畑と違い、育苗や道具置き場にも使う。
@@ -142,7 +142,7 @@ function noted(kind,p,find) {
   return placeNotes.get(key);
 }
 const placeTasks=p=>noted('tasks',p,()=>homeTasks(today()).filter(r=>inPlace(r,p)));
-const placeLast=p=>noted('last',p,()=>logs().find(r=>inPlace(r,p)));
+const placeLast=p=>noted('last',p,()=>worked().find(r=>inPlace(r,p)));
 const fieldPlace=name=>name?places.find(p=>p.kind==='field'&&plain(p.name)===plain(name)):undefined;
 // 田んぼやキウイのように、毎年同じ物を作る畑に決めた作物。決めていなければ空。
 const placeFixed=p=>p&&cropKeys.includes(p.crop)?p.crop:'';
@@ -152,7 +152,8 @@ function suits(name,crop) {
   return ['',crop].includes(placeFixed(p))&&!['store','rest',isGarden(crop)?'':'garden'].includes(p?.use||undefined);
 }
 const usualFields=crop=>[...fields(crop).filter(n=>suits(n,crop)),...places.filter(p=>placeFixed(p)===crop).map(p=>p.name),...places.filter(p=>isGarden(crop)&&p.use==='garden').map(p=>p.name)];
-const usualField=crop=>usualFields(crop)[0]||'';
+// 木は庭や鉢にもあるので、記録か地図で決まるまで、家庭菜園を選んでおかない。
+const usualField=crop=>{const [name='']=usualFields(crop);return !crops[crop]?.tree||fields(crop).includes(name)||placeFixed(fieldPlace(name))===crop?name:''};
 // 地図に描く絵の作物。使い道を決めた所は、家庭菜園だけ野菜のかごを出す。
 const pictureOf=p=>p.use==='garden'?'garden':p.use?'':placeCrop(p);
 function placeCrop(p) {
@@ -242,6 +243,8 @@ function mapLayout(list,view=null) {
     item.spot=whole([item.x,item.y]);
     [item.x,item.y]=place([item.x,item.y]);
     item.ring=item.ring.map(place);
+    // 近づいたときは、配置した木も1本ずつ出す。
+    if(view&&item.p.kind==='field'){const trees=placeTrees(item.p).map(t=>({crop:t.crop,at:place(flat(t.at))}));if(trees.length){const r=Math.min(treeGap(trees)*.44,scale*z*1.7,11);if(r>2)item.trees=trees.map(t=>({...t,r}))}}
     if(item.p.kind==='home'){item.w=20;item.h=20;continue}
     const b=box(item.ring), size=Math.max(b[2]-b[0],b[3]-b[1]);
     item.size=size;
@@ -365,25 +368,31 @@ function homeShape({p,x,y},i) {
 // 近づいたときだけ、作っている物と、今日の作業か前回の作業を書く。
 function placeDetails(p,letters) {
   const next=placeTasks(p).find(r=>!r.done), r=next||placeLast(p), crop=placeCrop(p);
-  return [p.use?usesOf(p)[p.use][0]:crop?crops[crop].name:'',
+  const trees=placeTrees(p);
+  return [trees.length&&(!p.use||p.use==='rest')?treeText(trees):p.use?usesOf(p)[p.use][0]:crop?crops[crop].name:'',
     r?`${next?'今日':relative(r.date)} ${p.use==='garden'?crops[r.crop].name+'の':''}${workNames(mates(r))}`:''].filter(Boolean)
     .map(s=>esc([...s].length>letters?[...s].slice(0,letters-1).join('')+'…':s));
 }
 const detailText=(lines,x,y)=>lines.map((s,n)=>`<text class="map-detail" x="${x.toFixed(1)}" y="${(y+n*15).toFixed(1)}">${s}</text>`).join('');
-function fieldShape({p,ring,x,y,seen=ring,near=false},i,right=mapWidth) {
-  const tasks=placeTasks(p), crop=pictureOf(p), d=mapPath(ring), b=boxOf(seen), w=b[2]-b[0], h=b[3]-b[1];
+// 配置した木の点。畑の名前の下に敷く。
+const treeDots=trees=>trees?`<g class="map-trees">${trees.filter(({at:[x,y]})=>x>-12&&x<mapWidth+12&&y>-12).map(({at:[x,y],r,crop})=>`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}"/>${r>7?`<image href="${pictures[crop]}" x="${(x-r*.8).toFixed(1)}" y="${(y-r*.8).toFixed(1)}" width="${(r*1.6).toFixed(1)}" height="${(r*1.6).toFixed(1)}"/>`:''}`).join('')}</g>`:'';
+function fieldShape({p,ring,x,y,trees,seen=ring,near=false},i,right=mapWidth) {
+  const tasks=placeTasks(p), crop=trees?'':pictureOf(p), d=mapPath(ring), b=boxOf(seen), w=b[2]-b[0], h=b[3]-b[1];
   const lines=near&&w>110&&h>88?placeDetails(p,Math.min(13,Math.floor((w-14)/12))):[], more=lines.length*15, picture=crop&&h-more>38&&w>28;
   // 絵と名前を合わせた高さが畑からはみ出すときは、絵を小さくする。
   const size=picture?Math.min(more?42:30,h-more-20):0, top=y-(size+14+more)/2, base=picture||more?top+size+13:y+5;
   // 端に少しだけ見えている畑には、名前を出さない。
   const named=seen===ring||(h>20&&w>Math.min(8,[...p.name].length)*13);
+  // 木の点に重なる名前には、読めるように白い下敷きを敷く。
+  const plate=trees?Math.round(Math.max([...shortName(p.name)].length*13,...lines.map(s=>[...String(s)].reduce((n,c)=>n+(c<'\u0100'?7:12),0)))+14):0;
   // 絵が入らない小さい畑では、件数の丸を右横へ出して、自分と隣の畑の名前を隠さない。
   const bx=Math.min(right-13,b[2]+(picture?-3:9)).toFixed(1), by=(picture?Math.max(13,b[1]+5):y).toFixed(1);
   return `<g class="map-field ${taskState(tasks)}${more?' close':''}" data-place="${i}" role="button" tabindex="0"
     aria-label="${esc(p.name)} ${p.use?usesOf(p)[p.use][0]+' ':''}${taskWords(tasks)}${esc(signWords(p))}">
     <path d="${d}" fill="${fieldColor(p)}"/>${p.use==='rest'?'':`<pattern id="rows-${i}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="translate(${ring[0].map(n=>n.toFixed(1)).join(' ')}) rotate(${furrow(ring)})"><path d="M0 3.5H7" stroke="#fff" stroke-opacity=".42" stroke-width="2.2"/></pattern>
-    <path d="${d}" fill="url(#rows-${i})"/>`}<path class="ground" d="${d}" fill="none"/>
+    <path d="${d}" fill="url(#rows-${i})"/>`}<path class="ground" d="${d}" fill="none"/>${treeDots(trees)}
     ${picture&&named?`<image href="${pictures[crop]||'assets/sprout.svg'}" x="${(x-size/2).toFixed(1)}" y="${(top-1).toFixed(1)}" width="${size.toFixed(1)}" height="${size.toFixed(1)}"/>`:''}
+    ${named&&trees?`<rect class="map-plate" x="${(x-plate/2).toFixed(1)}" y="${(base-15).toFixed(1)}" width="${plate}" height="${22+more}" rx="7"/>`:''}
     ${named?`<text x="${x.toFixed(1)}" y="${base.toFixed(1)}">${shortName(p.name)}</text>${detailText(lines,x,base+16)}`:''}
     ${taskMark(tasks,bx,by)}${signMark(p,Math.max(11,b[0]+4).toFixed(1),Math.max(11,b[1]+5).toFixed(1))}</g>`;
 }
@@ -610,9 +619,9 @@ function mapPanel() {
 const usualLabel=p=>p.use?usesOf(p)[p.use][0]:placeFixed(p)?cropLabel(placeFixed(p)):'';
 // ---- 畑を押したとき
 function placeSheet(p,start=null,noting=false) {
-  const tasks=placeTasks(p), last=logs().filter(r=>inPlace(r,p)&&r.date<today())[0];
+  const tasks=placeTasks(p), last=worked().find(r=>inPlace(r,p)&&r.date<today());
   // 道具置き場と休耕地では、作業の絵は並べず、押したら出す。
-  const field=p.kind==='field', working=field&&!['store','rest'].includes(p.use)&&activeCrops.length>0, stored=machines.filter(m=>m.place&&plain(m.place)===plain(p.name));
+  const field=p.kind==='field', working=field&&!['store','rest'].includes(p.use)&&activeCrops.length>0, stored=machines.filter(m=>m.place&&plain(m.place)===plain(p.name)), counted=gears.filter(g=>g.place&&plain(g.place)===plain(p.name));
   // 新しい順に並べ、前へたどると畑の移り変わりが見られるようにする。
   const shots=field?logs().filter(r=>r.photos&&inPlace(r,p)).flatMap(r=>r.photos.map(id=>({id,label:photoLabel(r)}))):[];
   const route=`https://www.google.com/maps/dir/?api=1&destination=${p.at.join('%2C')}`;
@@ -620,12 +629,14 @@ function placeSheet(p,start=null,noting=false) {
     ${strollable(p)?`<div class="place-ways${field?'':' one'}"><button type="button" id="walk-open">${icon('walk',26)}<span>見に行く</span></button>`:field?'<div class="place-ways">':''}${field?`${!p.use&&!placeCrop(p)?`<button type="button" id="place-crop">${icon('sprout',24)}<span>${p.house?'使い道':'作物'}を<wbr>決める</span></button>`:''}<button type="button" id="sign-open" aria-expanded="${noting}">${icon('pen',24)}<span>様子を<wbr>メモ</span></button></div>
     <section class="signs" aria-label="様子をメモ" ${noting?'':'hidden'}></section><p class="sign-tags"></p>`:strollable(p)?'</div>':''}
     ${stored.length?`<div class="machine-grid" role="group" aria-label="置いてある農機具">${stored.map(machineCard).join('')}</div>`:''}
+    ${counted.length?gearRows(counted):''}
     ${tasks.length?`<div class="place-tasks">${bundles(tasks).map(([r])=>taskRow(mates(r))).join('')}</div>`:''}
     ${working?`<div class="quick" id="quick"></div>`:''}
     ${field?`${last?`<p>前回は${relative(last.date)}、${cropLabel(last.crop)}の${esc(workNames(mates(last)))}${last.qty?`（${amount(last)}）`:''}です。${last.note?`<br>メモ：${esc(last.note)}`:''}</p>`:''}
     ${shots.length?`<div class="place-photos"><h3>${p.house?'このハウス':'この畑'}の写真</h3><div class="shots">${shotButtons(shots.slice(0,12),'data-place-shot')}</div>${shots.length>12?`<small>ほか${shots.length-12}枚は、写真を開いて「次」で見られます。</small>`:''}</div>`:''}
     ${working?'':`<button class="setting" id="place-log">${icon('check',22)}ここでの作業を記録${icon('right')}</button>`}
     ${yearPlace(p)?`<button class="setting" id="place-year">${icon('calendar',22)}1年の予定${yearNext(p)?`<small>次は${md(yearNext(p).date)}　${esc(yearNext(p).work)}</small>`:''}${icon('right')}</button>`:''}
+    ${orchardable(p)?`<button class="setting" id="place-trees">${icon('tree',22)}${placeTrees(p).length?`果樹の配置<small>${treeText(placeTrees(p))}</small>`:'果樹を配置する'}${icon('right')}</button>`:''}
     <button class="setting" id="place-journal">${icon('book',22)}${p.house?'このハウス':'この畑'}の日誌${icon('right')}</button>`:''}
     <button class="setting" id="place-edit-open">${icon('pen',22)}${field?`名前・${p.house?'使い道':'いつも作る物'}${usualLabel(p)?`<small>${usualLabel(p)}</small>`:''}`:'名前を直す'}${icon('right')}</button>
     ${isDemo()?'<p>自分の畑では、ここからGoogleマップの道案内を開けます。</p>':`<a class="setting" target="_blank" rel="noopener noreferrer" href="${route}">${icon('pin',22)}Googleマップで道案内${icon('right')}</a>`}
@@ -641,10 +652,13 @@ function placeSheet(p,start=null,noting=false) {
   if(working)bindQuick(start||quickStart({place:p}));
   else $('#place-log').onclick=()=>quickSheet({field:p.name});
   if(yearPlace(p))$('#place-year').onclick=()=>yearSheet(p);
+  if(orchardable(p))$('#place-trees').onclick=()=>orchardSheet(p);
   $('#place-journal').onclick=()=>{dialog.close();navigate('journal');filter.field=p.name;render()};
 }
 
 // ---- 名前と、いつも作る物を決める
+// 畑ぜんぶの作物に選べる物＝出荷する作物と、いま育てている木。
+const fieldCrop=k=>!isGarden(k)||!!crops[k].tree&&activeCrops.includes(k);
 // 使い道の絵と、決めたあとの知らせ。
 const useImage=k=>k==='nursery'?pic(''):k==='garden'?pic(k):icon(k==='rest'?'grass':'box',32);
 const settledNote=(p,name,crop,use)=>use?`「${name}」を${usesOf(p)[use][0]}に決めました`:p.house&&!crop?`「${name}」は使い道を決めないハウスにしました`:crop?`「${name}」の作物を${crops[crop].name}に決めました`:`「${name}」は作物を決めない畑にしました`;
@@ -657,7 +671,7 @@ function settlePlace(p,picked) {
 }
 function editPlace(p,back=null) {
   // ハウスの使い道は、作物の記号とぶつからないよう頭に「:」を付けて選ぶ。
-  const field=p.kind==='field', fixed=p.use?':'+p.use:placeFixed(p), uses=Object.entries(usesOf(p)), options=cropKeys.filter(k=>!isGarden(k)||k===fixed);
+  const field=p.kind==='field', fixed=p.use?':'+p.use:placeFixed(p), uses=Object.entries(usesOf(p)), options=cropKeys.filter(k=>fieldCrop(k)||k===fixed);
   const choice=(k,inside)=>`<label><input type="radio" name="usual" value="${k}" ${k===fixed?'checked':''}><span>${inside}</span></label>`;
   sheet(`${p.house?'ハウスの名前と使い道':field?'畑の名前と作物':'場所の名前'}${isDemo()?'<small>お試し</small>':''}`,`<form id="place-edit">
     <div class="sheet-body">
@@ -683,7 +697,9 @@ function editPlace(p,back=null) {
     if((moved||config)&&!save(rows,config))return;
     if(!savePlaces(places.map(x=>x===p?{...x,name,crop,use}:x))){if(moved)save(before);return}
     if(field&&name!==p.name&&signs.some(s=>inPlace(s,p)))saveSigns(signs.map(s=>inPlace(s,p)?{...s,field:name}:s));
+    if(field&&name!==p.name&&orchardOf(p))saveOrchards(orchards.map(o=>o===orchardOf(p)?{...o,field:name}:o));
     if(name!==p.name&&machines.some(m=>m.place&&plain(m.place)===plain(p.name)))saveMachines(machines.map(m=>m.place&&plain(m.place)===plain(p.name)?{...m,place:name}:m));
+    if(name!==p.name&&gears.some(g=>g.place&&plain(g.place)===plain(p.name)))saveGears(gears.map(g=>g.place&&plain(g.place)===plain(p.name)?{...g,place:name}:g));
     for(const t of [timerDraft,timerEdit])if(t&&field&&inPlace(t,p))t.field=name;
     if(unused)timerDraft=null;
     if(filter.field===p.name)filter.field=name;
